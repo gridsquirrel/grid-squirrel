@@ -60,6 +60,10 @@ progress and reveal. [Full History tests](Tests/PWUsageCoreTests/Presentation/Sa
 polling, opt-in and notices. Both use shared API fixtures. The app suite checks the background
 task identifiers in the built app and integration with the active account.
 
+[Dashboard tests](Tests/PWUsageCoreTests/Presentation/Home/) exercise the refresh scheduler and
+live power, history and bill requests together. The app owns site storage, history merging,
+account invalidation and the consumers that recalculate projections after a refresh.
+
 [Account tests](Tests/PWUsageCoreTests/Presentation/Accounts/) exercise sign-in and settings with
 injected clients. TeslaConnectionSession coordinates ticket selection, gate refreshes and
 reconnect recovery. The app owns the web authentication sheet, cookie exchange and dashboard

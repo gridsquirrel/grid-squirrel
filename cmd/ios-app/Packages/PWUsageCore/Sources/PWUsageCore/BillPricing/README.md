@@ -22,7 +22,8 @@ the Web module with `bash scripts/build-embedded-rules.sh` from the Web app.
 **App side**
 
 - `PWUsage/Models/Bill/`: observable editor, review and timeline models and network actions.
-- `PWUsage/State/Home/DashboardCoordinator+Bill.swift`: fetches and caches the server bill.
+- `Sources/PWUsagePresentation/Home/DashboardSummarySession+Bill.swift` fetches the server bill.
+  `PWUsage/State/Home/DashboardCoordinator+Refresh.swift` persists it.
 - `PWUsage/Networking/PWUsageAPI+Tariffs.swift` and `+RatePlanSelection.swift`: transport.
 - `Sources/PWUsagePresentation/Rates/` owns sheet routes, estimate prompts, tariff and fixed comparison rows,
   Tesla Sync messages and the shared buy and sell price format. Tests run in

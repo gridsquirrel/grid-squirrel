@@ -12,7 +12,8 @@
 - `Views/<Feature>/` — Feature screens, sheets, and feature-specific views.
 - `Views/Shared/` — Cross-feature primitives (`CardContainer`, `SectionTheme`, `View+PortableModifiers`, `Clipboard`, `AvailabilityBanner`, `EmptyCard`, `LoadingCard`, `EmptyStateScreen`).
 - [Dashboard lifecycle](Packages/PWUsageCore/Sources/PWUsagePresentation/Home/) owns foreground
-  scheduling, freshness and access recovery. The coordinator persists snapshots and connects
+  scheduling, freshness and access recovery. DashboardSummarySession sequences live power, history
+  imports, pending checks and bill requests. The coordinator persists snapshots and connects
   battery, widget, reminder and planning services.
 - `State/<Feature>/` — Feature coordinators/stores/actors.
 - `Models/<Feature>/` — App-side feature types: presentation, copy and observable editor models. Value types

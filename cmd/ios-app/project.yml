@@ -193,6 +193,8 @@ targets:
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/EvCalendarSettingsAPIStub.swift
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/SmartShiftFixtures.swift
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/AccountsAPIGateFake.swift
+      - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/DashboardAPISpy.swift
+      - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/HistoryDashboardAPISpy.swift
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/SmartShiftJobFixtures.swift
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/PlanningContextFixture.swift
       - path: Packages/PWUsageCore/Tests/PWUsageCoreTests/Support/EvPlanFixtures.swift

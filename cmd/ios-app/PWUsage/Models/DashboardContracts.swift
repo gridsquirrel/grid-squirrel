@@ -1,11 +1,4 @@
 import Foundation
-import PWUsageCore
-
-/// A bill response can be reused only when the server confirms its revision.
-@MainActor
-protocol MobileConditionalDashboardDataAPI: Sendable {
-    func fetchBill(siteID: String, reusing cached: MobileBillResponse?) async throws -> MobileBillResponse
-}
 
 /// The sheets the dashboard itself owns. Only one is up at a time, and it stays a
 /// value so an external launch can clear whatever is up in a single write.

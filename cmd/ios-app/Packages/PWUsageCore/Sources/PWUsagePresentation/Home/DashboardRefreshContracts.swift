@@ -28,3 +28,9 @@ struct SiteTodayState: Equatable, Sendable {
     var etag: String?
     var checkedAt: Date
 }
+
+/// A bill response can be reused only when the server confirms its revision.
+@MainActor
+protocol MobileConditionalDashboardDataAPI: Sendable {
+    func fetchBill(siteID: String, reusing cached: MobileBillResponse?) async throws -> MobileBillResponse
+}
