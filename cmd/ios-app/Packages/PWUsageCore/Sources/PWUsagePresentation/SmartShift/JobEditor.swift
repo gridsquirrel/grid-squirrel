@@ -15,9 +15,57 @@ final class JobEditor {
     /// came from, never one opened since.
     private var editorGeneration = 0
 
-    func open(_ value: ProfileDraft) {
+    private(set) var efficiencyFirst = false
+    var pendingDeletion: LoadProfile?
+
+    func open(_ value: ProfileDraft, efficiencyFirst: Bool = false) {
+        self.efficiencyFirst = efficiencyFirst
         editorError = nil
         draft = value
+    }
+
+    private static func edit(_ draft: ProfileDraft) -> ProfileEdit {
+        ProfileEdit(
+            name: draft.name, energyKwh: draft.energyKwh, durationHours: draft.durationHours,
+            carSettings: draft.carSettings, size: draft.size, actionVerb: draft.actionVerb,
+            symbol: draft.symbol, updatesSize: draft.kind == .custom)
+    }
+
+    /// The page edits an existing job without changing the phone's current pick.
+    /// Only a queued edit should close the sheet and trigger forecast revalidation.
+    func saveExisting(_ value: ProfileDraft, in store: LoadProfileStore) -> Bool {
+        guard value.isValid, let id = value.id else {
+            editorError = "Enter a name and valid job settings."
+            return false
+        }
+        do {
+            try store.editProfile(id: id, edit: Self.edit(value))
+            draft = nil
+            return true
+        } catch {
+            editorError = LoadProfileStore.message(for: error)
+            return false
+        }
+    }
+
+    func confirmDeletion(in store: LoadProfileStore) {
+        guard let pendingDeletion else { return }
+        do {
+            try store.deleteProfile(id: pendingDeletion.id)
+            self.pendingDeletion = nil
+        } catch {
+            validationMessage = message(for: error)
+        }
+    }
+
+    func select(_ profile: LoadProfile, in store: LoadProfileStore) -> Bool {
+        do {
+            try store.selectProfile(id: profile.id)
+            return true
+        } catch {
+            validationMessage = message(for: error)
+            return false
+        }
     }
 
     func editorDismissed() { editorGeneration += 1 }
@@ -38,10 +86,7 @@ final class JobEditor {
             do {
                 let savedID: String
                 if let id = draft.id {
-                    try store.editProfile(id: id, edit: ProfileEdit(
-                        name: draft.name, energyKwh: draft.energyKwh, durationHours: draft.durationHours,
-                        carSettings: draft.carSettings, size: draft.size, actionVerb: draft.actionVerb,
-                        symbol: draft.symbol, updatesSize: draft.kind == .custom))
+                    try store.editProfile(id: id, edit: Self.edit(draft))
                     savedID = id
                 } else if draft.kind == .car, let settings = draft.carSettings {
                     savedID = try await store.createCarProfile(

@@ -1,4 +1,4 @@
-extension DashboardCoordinator {
+extension DashboardCoordinator: SmartShiftReminderSession {
     /// Handles the retained Smart Shift tab's foreground callback.
     func loadTimingDetailForegrounded(isSelected: Bool) async {
         guard isSelected else {

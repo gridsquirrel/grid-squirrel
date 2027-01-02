@@ -185,7 +185,7 @@ extension LoadTimingView {
         case .invite:
             SmartShiftCalendarInvitation { isCalendarSettingsPresented = true }
         case .efficiency(let draft):
-            SmartShiftEfficiencyPrompt { openJobEditor(draft, efficiencyFirst: true) }
+            SmartShiftEfficiencyPrompt { jobEditor.open(draft, efficiencyFirst: true) }
         case nil:
             EmptyView()
         }

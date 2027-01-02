@@ -22,7 +22,7 @@ extension LoadTimingView {
             // The full-screen trips go with the sign-in or home they opened for.
             .onChange(of: coordinator.selectedSiteID) { allTrips = nil }
             .onChange(of: coordinator.requiresSignIn) { _, signedOut in if signedOut { allTrips = nil } }
-            .sheet(item: $editingJobDraft) { draft in jobEditorSheet(draft) }
+            .sheet(item: $jobEditor.draft) { draft in jobEditorSheet(draft) }
             // One sheet can't close and open another in a single step, so the details sheet only asks, and
             // the solar settings open once it has gone.
             .sheet(item: $detailsSnapshot, onDismiss: openPendingSolarSettings) { snapshot in
@@ -90,40 +90,19 @@ extension LoadTimingView {
             isProfileSheetPresented = true
             return
         }
-        openJobEditor(ProfileDraft(profile: job), efficiencyFirst: false)
-    }
-
-    func openJobEditor(_ draft: ProfileDraft, efficiencyFirst: Bool) {
-        editingEfficiency = efficiencyFirst
-        jobEditorError = nil
-        editingJobDraft = draft
+        jobEditor.open(ProfileDraft(profile: job))
     }
 
     private func jobEditorSheet(_ draft: ProfileDraft) -> some View {
         ProfileEditorSheet(
             draft: draft.applyingCalendarDefault(among: profileStore.profiles),
             isSaving: false,
-            errorMessage: $jobEditorError, efficiencyFirst: editingEfficiency,
-            onCancel: { editingJobDraft = nil },
-            onSave: saveJobDraft
+            errorMessage: $jobEditor.editorError, efficiencyFirst: jobEditor.efficiencyFirst,
+            onCancel: { jobEditor.draft = nil },
+            onSave: { value in
+                if jobEditor.saveExisting(value, in: profileStore) { refreshCalendarForecast() }
+            }
         )
-    }
-
-    private func saveJobDraft(_ draft: ProfileDraft) {
-        guard draft.isValid, let id = draft.id else {
-            jobEditorError = "Enter a name and valid job settings."
-            return
-        }
-        do {
-            try profileStore.editProfile(id: id, edit: ProfileEdit(
-                name: draft.name, energyKwh: draft.energyKwh, durationHours: draft.durationHours,
-                carSettings: draft.carSettings, size: draft.size, actionVerb: draft.actionVerb,
-                symbol: draft.symbol, updatesSize: draft.kind == .custom))
-            editingJobDraft = nil
-            refreshCalendarForecast()
-        } catch {
-            jobEditorError = LoadProfileStore.message(for: error)
-        }
     }
 }
 

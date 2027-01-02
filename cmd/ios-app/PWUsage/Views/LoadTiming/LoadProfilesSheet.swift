@@ -9,7 +9,6 @@ struct LoadProfilesSheet: View {
 
     @State private var jobs = JobEditor()
     @State var isChoosingTemplate = false
-    @State var pendingDeletion: LoadProfile?
     var body: some View {
         NavigationStack {
             List {
@@ -54,23 +53,17 @@ struct LoadProfilesSheet: View {
             }
             .sheet(item: $jobs.draft, onDismiss: jobs.editorDismissed, content: editor)
             .confirmationDialog(
-                "Delete \(pendingDeletion?.name ?? "this job")?",
+                "Delete \(jobs.pendingDeletion?.name ?? "this job")?",
                 isPresented: Binding(
-                    get: { pendingDeletion != nil },
-                    set: { if !$0 { pendingDeletion = nil } }
+                    get: { jobs.pendingDeletion != nil },
+                    set: { if !$0 { jobs.pendingDeletion = nil } }
                 ),
                 titleVisibility: .visible
             ) {
                 Button("Delete Job", role: .destructive) {
-                    guard let profile = pendingDeletion else { return }
-                    do {
-                        try store.deleteProfile(id: profile.id)
-                        pendingDeletion = nil
-                    } catch {
-                        jobs.validationMessage = jobs.message(for: error)
-                    }
+                    jobs.confirmDeletion(in: store)
                 }
-                Button("Cancel", role: .cancel) { pendingDeletion = nil }
+                Button("Cancel", role: .cancel) { jobs.pendingDeletion = nil }
             } message: {
                 Text("This removes the job for everyone on this home.")
             }
@@ -91,7 +84,7 @@ struct LoadProfilesSheet: View {
         let isSelected = store.selectedProfileID == profile.id
         HStack(alignment: .center, spacing: 8) {
             Button {
-                selectAndDismiss(profile)
+                if jobs.select(profile, in: store) { dismiss() }
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: JobGlyphs.symbol(for: profile))
@@ -147,22 +140,13 @@ struct LoadProfilesSheet: View {
             }
             Button("Duplicate") { jobs.duplicate(profile, in: store) }
                 .disabled(jobs.isSaving)
-            Button("Delete", role: .destructive) { pendingDeletion = profile }
+            Button("Delete", role: .destructive) { jobs.pendingDeletion = profile }
         } label: {
             Image(systemName: "ellipsis")
                 .frame(minWidth: 36, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel("More actions for \(profile.name)")
-    }
-
-    private func selectAndDismiss(_ profile: LoadProfile) {
-        do {
-            try store.selectProfile(id: profile.id)
-            dismiss()
-        } catch {
-            jobs.validationMessage = jobs.message(for: error)
-        }
     }
 
     func editor(_ value: ProfileDraft) -> some View {
