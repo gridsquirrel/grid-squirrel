@@ -10,7 +10,7 @@ struct RatePlanSeasonsEditorView: View {
     let isWizard: Bool
     let onFinish: () -> Void
 
-    @State private var lastSnappedMonth: Int?
+    @State private var feedback = RateBoundaryFeedback()
     private static let rowHeight: CGFloat = 28
 
     var body: some View {
@@ -59,11 +59,11 @@ struct RatePlanSeasonsEditorView: View {
         CardContainer(padding: 12, cornerRadius: 12, spacing: 8) {
             HStack {
                 Circle().fill(Self.seasonColor(at: index)).frame(width: 9, height: 9)
-                TextField("Season name", text: seasonNameBinding(at: index))
+                TextField("Season name", text: seasonNameBinding(season))
                     .font(.subheadline.weight(.semibold))
-                if state.draft.seasons.count > 1 {
+                if state.hasSeasonBoundaries {
                     Button {
-                        state.draft.removeSeason(at: index)
+                        state.removeSeason(id: season.id)
                     } label: {
                         Image(systemName: "trash").font(.caption).foregroundStyle(.red)
                     }
@@ -74,7 +74,7 @@ struct RatePlanSeasonsEditorView: View {
             Text(RatePlanTimelineFormatting.seasonMonthLabel(fromMonth: season.fromMonth, toMonth: season.toMonth))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            if state.draft.seasons.count > 1 {
+            if state.hasSeasonBoundaries {
                 boundaryStepperRow(index: index)
             }
         }
@@ -82,14 +82,14 @@ struct RatePlanSeasonsEditorView: View {
 
     @ViewBuilder
     private func boundaryStepperRow(index: Int) -> some View {
-        if let nextMonth = RateSeasonTrack.nextStart(after: index, in: state.draft.seasons) {
+        if state.hasSeasonBoundaries {
             HStack(spacing: 8) {
                 Text("End month").font(.caption2).foregroundStyle(.secondary)
                 Spacer()
-                Button("-1m") { state.draft.moveSeasonBoundary(afterIndex: index, toStartMonth: nextMonth - 1) }
+                Button("-1m") { state.stepSeasonBoundary(after: index, by: -1) }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
-                Button("+1m") { state.draft.moveSeasonBoundary(afterIndex: index, toStartMonth: nextMonth + 1) }
+                Button("+1m") { state.stepSeasonBoundary(after: index, by: +1) }
                     .buttonStyle(.bordered)
                     .controlSize(.mini)
             }
@@ -98,9 +98,9 @@ struct RatePlanSeasonsEditorView: View {
 
     @ViewBuilder
     private var addSeasonButton: some View {
-        if state.draft.seasons.count < 6 {
+        if state.canAddSeason {
             Button {
-                state.draft.addSeason()
+                state.addSeason()
             } label: {
                 Label("Add Season", systemImage: "plus.circle")
                     .frame(maxWidth: .infinity)
@@ -121,19 +121,15 @@ struct RatePlanSeasonsEditorView: View {
         .background(SectionTheme.secondaryGroupedBackground)
     }
 
-    private func seasonNameBinding(at index: Int) -> Binding<String> {
+    private func seasonNameBinding(_ season: SeasonDraft) -> Binding<String> {
         Binding(
-            get: { state.season(at: index)?.name ?? "" },
-            set: { state.renameSeason(at: index, to: $0) }
+            get: { state.draft.seasons.first { $0.id == season.id }?.name ?? season.name },
+            set: { state.renameSeason(id: season.id, to: $0) }
         )
     }
 
     private func moveBoundaryWithHaptic(afterIndex index: Int, toStartMonth month: Int) {
-        let normalized = state.moveSeasonBoundary(after: index, month: month)
-        if lastSnappedMonth != normalized {
-            lastSnappedMonth = normalized
-            triggerLightHaptic()
-        }
+        if feedback.moveSeason(in: state, after: index, month: month) { triggerLightHaptic() }
     }
 
     private func triggerLightHaptic() {

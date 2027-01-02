@@ -230,29 +230,26 @@ private struct SummarySeasonRow: View {
     let season: SeasonDraft
     @Binding var isExpanded: Bool
 
+    private var summary: RateSeasonSummary { RateSeasonSummary(season: season) }
+
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             VStack(alignment: .leading, spacing: 10) {
                 editLinkRow(
                     title: "Seasons",
-                    detail: RatePlanTimelineFormatting.seasonMonthLabel(
-                        fromMonth: season.fromMonth,
-                        toMonth: season.toMonth
-                    )
+                    detail: summary.months
                 ) { state.openSeasons() }
                 editLinkRow(
                     title: "Weekday Schedule",
-                    detail: "\(season.weekdayWindows.count) rate periods"
+                    detail: summary.weekdays
                 ) { state.openSchedule(seasonIndex: seasonIndex, dayGroup: .weekdays) }
                 editLinkRow(
                     title: "Weekend Schedule",
-                    detail: season.sameScheduleAsWeekdays
-                        ? "Same as weekdays"
-                        : "\(season.weekendWindows.count) rate periods"
+                    detail: summary.weekends
                 ) { state.openSchedule(seasonIndex: seasonIndex, dayGroup: .weekends) }
                 editLinkRow(
                     title: "Pricing",
-                    detail: pricingPreview
+                    detail: summary.pricing
                 ) { state.openPricing(seasonIndex: seasonIndex) }
             }
             .padding(.vertical, 4)
@@ -260,16 +257,11 @@ private struct SummarySeasonRow: View {
             HStack {
                 Text(season.name).font(.headline)
                 Spacer()
-                Text(RatePlanTimelineFormatting.seasonMonthLabel(fromMonth: season.fromMonth, toMonth: season.toMonth))
+                Text(summary.months)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private var pricingPreview: String {
-        let count = Set(season.weekdayWindows.map(\.touName) + season.weekendWindows.map(\.touName)).count
-        return "\(count) rate tiers"
     }
 
     private func editLinkRow(title: String, detail: String, action: @escaping () -> Void) -> some View {

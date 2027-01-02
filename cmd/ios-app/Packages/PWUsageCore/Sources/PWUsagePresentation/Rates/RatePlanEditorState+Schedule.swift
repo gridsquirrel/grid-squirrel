@@ -1,6 +1,26 @@
 import PWUsageCore
 
 extension RatePlanEditorState {
+    var canAddSeason: Bool { draft.seasons.count < 6 }
+    var hasSeasonBoundaries: Bool { draft.seasons.count > 1 }
+
+    func addSeason() { draft.addSeason() }
+
+    func removeSeason(id: SeasonDraft.ID) {
+        guard let index = draft.seasons.firstIndex(where: { $0.id == id }) else { return }
+        draft.removeSeason(at: index)
+    }
+
+    func renameSeason(id: SeasonDraft.ID, to name: String) {
+        guard let index = draft.seasons.firstIndex(where: { $0.id == id }) else { return }
+        renameSeason(at: index, to: name)
+    }
+
+    func stepSeasonBoundary(after index: Int, by months: Int) {
+        guard let start = RateSeasonTrack.nextStart(after: index, in: draft.seasons) else { return }
+        _ = moveSeasonBoundary(after: index, month: start + months)
+    }
+
     enum ScheduleEdit {
         case changeType(Int, TariffPeriodName)
         case moveBoundary(after: Int, slot: Int)

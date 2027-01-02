@@ -29,23 +29,17 @@ struct RatePricingEditorView: View {
     @ViewBuilder
     private var seasonSummaryStrip: some View {
         if let season = currentSeason {
+            let summary = RateSeasonSummary(season: season)
             CardContainer(padding: 14, cornerRadius: 14, spacing: 8) {
                 HStack {
                     Text(season.name).font(.headline)
                     Spacer()
-                    Text(
-                        RatePlanTimelineFormatting.seasonMonthLabel(
-                            fromMonth: season.fromMonth,
-                            toMonth: season.toMonth
-                        )
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    Text(summary.months)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                stripPreview(label: "Weekdays", windows: season.weekdayWindows.compactMap { $0.toInput() })
-                let weekendInputs = (season.sameScheduleAsWeekdays ? season.weekdayWindows : season.weekendWindows)
-                    .compactMap { $0.toInput() }
-                stripPreview(label: "Weekends", windows: weekendInputs)
+                stripPreview(label: "Weekdays", windows: summary.windows(for: .weekdays))
+                stripPreview(label: "Weekends", windows: summary.windows(for: .weekends))
             }
         }
     }
@@ -64,8 +58,8 @@ struct RatePricingEditorView: View {
                 RateInputCard(
                     periodName: periodName,
                     currency: state.currency,
-                    buyBinding: buyBinding(for: periodName, in: season),
-                    sellBinding: sellBinding(for: periodName, in: season)
+                    buyBinding: binding(.init(.buy, period: periodName, season: season)),
+                    sellBinding: binding(.init(.sell, period: periodName, season: season))
                 )
             }
         }
@@ -94,25 +88,10 @@ struct RatePricingEditorView: View {
         .background(SectionTheme.secondaryGroupedBackground)
     }
 
-    private var currentSeason: SeasonDraft? {
-        guard state.draft.seasons.indices.contains(seasonIndex) else { return nil }
-        return state.draft.seasons[seasonIndex]
-    }
+    private var currentSeason: SeasonDraft? { state.season(at: seasonIndex) }
 
-    private func buyBinding(for periodName: TariffPeriodName, in season: SeasonDraft) -> Binding<String> {
-        let initial = season.sampleWindow(for: periodName)?.buyRateText ?? "0.00"
-        return Binding(
-            get: { (currentSeason ?? season).sampleWindow(for: periodName)?.buyRateText ?? initial },
-            set: { state.updateRate(seasonIndex: seasonIndex, touName: periodName, buyRateText: $0) }
-        )
-    }
-
-    private func sellBinding(for periodName: TariffPeriodName, in season: SeasonDraft) -> Binding<String> {
-        let initial = season.sampleWindow(for: periodName)?.sellRateText ?? "0.00"
-        return Binding(
-            get: { (currentSeason ?? season).sampleWindow(for: periodName)?.sellRateText ?? initial },
-            set: { state.updateRate(seasonIndex: seasonIndex, touName: periodName, sellRateText: $0) }
-        )
+    private func binding(_ field: RatePriceField) -> Binding<String> {
+        Binding(get: { field.text(in: state) }, set: { field.write($0, in: state) })
     }
 }
 

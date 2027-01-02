@@ -366,7 +366,7 @@ localized country list and suggestions on the device. Only the selected country 
 
 [Rate plan models](Packages/PWUsageCore/Sources/PWUsagePresentation/Rates/) own the editor, review,
 history guide, AI handoff, timeline and Tesla sync state. The app supplies network actions and keeps
-command authorization and sheet presentation in the simulator suite.
+command authorization and sheet presentation in the simulator suite. Price fields and season names use stable season IDs so a late edit cannot update a replacement row. Schedule and season feedback decisions run in native tests.
 
 `RatePlanReviewSession` ties confirmation and bill verification to one server preview. Both manual
 selection and AI handoff replace stale previews without replaying writes. `RatePlanAiHandoffInput`
