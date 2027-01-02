@@ -67,11 +67,7 @@ jobs:
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
 
-          # Tree entries include paths and modes as well as content. The workflow
-          # pins the container, SDK and Binaryen used by the build script.
-          git ls-tree HEAD -- cmd/ios-app/Packages/PWUsageCore/Sources \
-            cmd/next-app/wasm/PWUsageCoreBridge.swift cmd/next-app/.swift-version \
-            cmd/next-app/scripts/build-pwusage-core-wasm.sh .github/workflows/ci.yml \
+          bash cmd/next-app/scripts/build-pwusage-core-wasm.sh --cache-inputs \
             | sha256sum | awk '{print "wasm_key=" $1}' >> "$GITHUB_OUTPUT"
 
       # Exact input key only: never restore an artifact from a different source or toolchain.
@@ -134,6 +130,7 @@ jobs:
       - name: Run repository script tests
         working-directory: .
         run: |
+          bash .github/test-wasm-cache.sh
           node --test scripts/recovery-rehearsal.test.mjs .github/workflows/beta-aliases.test.mjs .github/workflows/dev-concurrency.test.mjs .github/workflows/discord-notify.test.mjs docs/operations/domain-cutover.test.mjs docs/operations/operations-tabletop.test.mjs
           node --experimental-vm-modules --test docs/operations/email-rehearsal.test.mjs
 
