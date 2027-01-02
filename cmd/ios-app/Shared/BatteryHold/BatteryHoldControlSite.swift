@@ -32,7 +32,8 @@ extension BatterySaverSiteFile {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "PWUSAGE_APP_GROUP") as? String,
               let directory = FileManager.default.containerURL(
                   forSecurityApplicationGroupIdentifier: group) else { return nil }
-        return Self(fileURL: directory.appendingPathComponent("battery-hold-control-sites.json"))
+        return Self(fileURL: directory.appendingPathComponent("battery-hold-control-sites.json"),
+                    protection: .completeFileProtectionUntilFirstUserAuthentication)
     }
     static func authorizedSites() -> [BatteryHoldControlSite] {
         guard let access = OfflineAccessFile.shared?.read() else { return [] }

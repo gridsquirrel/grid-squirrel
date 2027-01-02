@@ -14,14 +14,11 @@ public struct BatterySaverSiteFile: Sendable {
 
     public let fileURL: URL
 
-    public init(fileURL: URL) { self.fileURL = fileURL }
+    private let writeOptions: Data.WritingOptions
 
-    private var writeOptions: Data.WritingOptions {
-        #if os(iOS)
-            [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
-        #else
-            .atomic
-        #endif
+    public init(fileURL: URL, protection: Data.WritingOptions = []) {
+        self.fileURL = fileURL
+        writeOptions = protection.union(.atomic)
     }
 
     public func load() -> [Site] {

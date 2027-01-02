@@ -11,7 +11,7 @@ command confirmations and recovery after interruptions.
 Restore carries the ID confirmed by the user as `expectedHoldId` so a replacement hold stays active.
 
 The portable target also owns the Battery Saver link format and the Control Center picker file
-(`id` and `name` only). The app and widget supply the registered scheme, app group location and
+(`id` and `name` only). The app and widget supply the registered scheme, app group location, file protection and
 access checks. Only the app writes the picker file.
 
 **App side**
@@ -24,7 +24,7 @@ access checks. Only the app writes the picker file.
 - `PWUsage/Views/BatteryHold/` renders the sheet. `Shared/BatteryHold/` connects ActivityKit,
   access storage and widget views.
 
-Test reserve rules, wire validation and transitions under `Tests/PWUsageBatterySaverTests/`.
+Test reserve rules, wire validation, transitions, links and picker storage under `Tests/PWUsageBatterySaverTests/`.
 Test error mapping, activity payloads and geometry under `Tests/PWUsageCoreTests/Presentation/BatteryHold/`.
 Keep coordinator integration, asset and layout checks in the app suite. Core decoder integration has its own
 `Tests/PWUsageCoreTests/BatteryHold/` suite.

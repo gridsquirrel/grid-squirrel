@@ -45,6 +45,7 @@ struct BatterySaverNavigationTests {
         store.save([.init(id: "site-2", name: "Cabin")])
         #expect(store.load().map(\.id) == ["site-2"])
         store.clear()
+        #expect(!FileManager.default.fileExists(atPath: store.fileURL.path))
         #expect(store.load().isEmpty)
     }
 }
