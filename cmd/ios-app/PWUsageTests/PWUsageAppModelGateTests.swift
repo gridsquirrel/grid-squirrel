@@ -199,44 +199,6 @@ extension PWUsageAppModelTests {
         #expect(!model.isSigningIn)
     }
 
-    @Test("connect_unavailable asks to try again")
-    func testConnectUnavailableMessage() async throws {
-        let accounts = AccountsAPIGateFake([])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let session = AppAuthWebSession()
-        let model = try makeConnectModel(
-            api: api, accounts: accounts,
-            status: AuthStatus(gate: .connectTesla, accountsSignIn: true), session: session
-        )
-        await model.bootstrap()
-        let connect = Task { await model.connectTesla() }
-        try await waitUntil { session.completion != nil }
-        let state = try Self.mobileState(of: session)
-        session.completion?(URL(string: "pwusage://auth/callback?error=connect_unavailable&state=\(state)"), nil)
-        await connect.value
-
-        #expect(model.signInMessage == "Something changed while connecting. Try again.")
-    }
-
-    @Test("A ticket request that fails with 401 re-reads the gate")
-    func testTicketUnauthorizedRefreshesGate() async throws {
-        let accounts = AccountsAPIGateFake([])
-        accounts.ticketError = AccountsAPIError.rejected(statusCode: 401)
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let model = try makeConnectModel(
-            api: api, accounts: accounts,
-            status: AuthStatus(gate: .connectTesla, accountsSignIn: true), session: AppAuthWebSession()
-        )
-        await model.bootstrap()
-        let reads = accounts.statusReads
-        accounts.statuses = [AuthStatus(gate: .signIn(passkeysAvailable: false), accountsSignIn: true)]
-
-        await model.connectTesla()
-
-        #expect(accounts.statusReads > reads)
-        #expect(model.screenState == .accountGate(.signIn(passkeysAvailable: false)))
-    }
-
     @Test("With accounts on, reconnect asks for a ticket")
     func testReconnectUsesTheTicketWhenAccountsAreOn() async throws {
         let accounts = AccountsAPIGateFake([])

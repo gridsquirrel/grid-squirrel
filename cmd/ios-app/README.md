@@ -284,7 +284,8 @@ teardown. Cached launch installs a read-only dashboard until the server verifies
 `PWUsageAppModel+SessionLoading` starts bootstrap. `SiteSession` coordinates launch, verified reload
 and update retry in `PWUsagePresentation`. Each request claims the
 site generation before starting work. Only launch reads the account gate concurrently with sites.
-`+Authentication` owns interactive Tesla sign-in and reconnect. `+Session` serializes sign-out and expiry,
+`+Authentication` owns interactive Tesla sign-in. `TeslaConnectionSession` coordinates account
+connection and dashboard reconnect. `+Connect` supplies the browser and recovery actions. `+Session` serializes sign-out and expiry,
 preserving pending external destinations only on expiry. Both paths wait for cleanup before routing.
 
 ## First-release behavior
