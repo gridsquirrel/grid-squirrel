@@ -1,18 +1,22 @@
 import Foundation
+import Observation
 import PWUsageCore
 
 /// A move blocks cached distances immediately. A verified forecast retires pre-move
 /// editors, while the settings screen waits for the subsequent trips request to settle.
-struct EvLocationState {
+@MainActor
+@Observable
+final class EvLocationState {
     private(set) var pending = false
     private(set) var revision = 0
     private(set) var syncRevision = 0
 
-    mutating func restore(pending: Bool) {
+    func restore(pending: Bool) {
+        guard self.pending != pending else { return }
         self.pending = pending
     }
 
-    mutating func finishTripSync() {
+    func finishTripSync() {
         syncRevision += 1
     }
 
@@ -22,7 +26,7 @@ struct EvLocationState {
 
     /// Only a current forecast request can finish a move. A mutation response may
     /// predate it, and a failed calendar sync can return the previous cached plan.
-    mutating func validate(_ forecast: EvCalendarForecast, siteID: String) throws {
+    func validate(_ forecast: EvCalendarForecast, siteID: String) throws {
         guard forecast.siteId == siteID else { throw PWUsageAPIError.invalidResponse }
         guard pending else { return }
         // A viewer's feed error can coexist with a valid partial plan. Only the

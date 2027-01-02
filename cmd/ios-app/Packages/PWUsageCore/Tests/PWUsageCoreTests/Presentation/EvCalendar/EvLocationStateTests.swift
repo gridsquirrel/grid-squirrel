@@ -1,11 +1,46 @@
 import Foundation
+import Observation
 import PWUsageCore
 @testable import PWUsagePresentation
 import Testing
 
+@MainActor
 struct EvLocationStateTests {
+    @Test func settingsOnlyObserveCompletedTripSyncs() throws {
+        let calendar = EvPlanFixtures.calendar(nil, now: Date.init)
+        _ = withObservationTracking { calendar.locationSyncRevision } onChange: {
+            Issue.record("Settings invalidated before the trip sync completed")
+        }
+        try calendar.locationState.validate(EvPlanFixtures.forecast(), siteID: "site-1")
+        calendar.locationState.restore(pending: true)
+        try calendar.locationState.validate(EvPlanFixtures.forecast(), siteID: "site-1")
+    }
+
+    @Test func failedValidationAndTripCompletionLeaveDistanceObserversAlone() {
+        let calendar = EvPlanFixtures.calendar(nil, now: Date.init)
+        calendar.locationState.restore(pending: true)
+        _ = withObservationTracking {
+            (calendar.awaitingLocationForecast, calendar.locationRevision)
+        } onChange: {
+            Issue.record("Distance state changed without a verified forecast")
+        }
+        calendar.locationState.restore(pending: true)
+        #expect(throws: URLError(.cannotLoadFromNetwork)) {
+            try calendar.locationState.validate(EvPlanFixtures.forecast(syncStatus: "sync_failed"), siteID: "site-1")
+        }
+        calendar.locationState.finishTripSync()
+    }
+
+    @Test func tripCompletionNotifiesSettings() async {
+        let calendar = EvPlanFixtures.calendar(nil, now: Date.init)
+        await confirmation("Settings can reload after trips settle") { changed in
+            _ = withObservationTracking { calendar.locationSyncRevision } onChange: { changed() }
+            calendar.locationState.finishTripSync()
+        }
+    }
+
     @Test func forecastAndTripCompletionHaveSeparateRevisions() throws {
-        var state = EvLocationState()
+        let state = EvLocationState()
         let previous = state.revision
         #expect(state.acceptsMutation(startedAt: previous))
         state.restore(pending: true)
@@ -22,7 +57,7 @@ struct EvLocationStateTests {
 
     @Test(arguments: [true, false])
     func wrongHomeCannotAdvanceValidation(pending: Bool) {
-        var state = EvLocationState()
+        let state = EvLocationState()
         state.restore(pending: pending)
         #expect(throws: PWUsageAPIError.invalidResponse) {
             try state.validate(EvPlanFixtures.forecast(), siteID: "other")
@@ -33,7 +68,7 @@ struct EvLocationStateTests {
 
     @Test(arguments: [true, false], [nil, true, false] as [Bool?])
     func unfamiliarStatusNeedsParsedFeedAndVerifiedDistances(parsed: Bool, stale: Bool?) {
-        var state = EvLocationState()
+        let state = EvLocationState()
         state.restore(pending: true)
         let feed = EvCalendarSubscription(
             id: "one", siteId: "site-1", label: "Home", urlHost: "example.org",

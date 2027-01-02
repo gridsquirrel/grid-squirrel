@@ -17,7 +17,7 @@ final class EvCalendarSession<Reminders: EvCalendarReminders> {
 
     var editsInFlight = 0
     var isUpdatingTrips: Bool { editsInFlight > 0 }
-    var locationState = EvLocationState()
+    let locationState = EvLocationState()
     var awaitingLocationForecast: Bool { locationState.pending }
     var locationRevision: Int { locationState.revision }
     var locationSyncRevision: Int { locationState.syncRevision }
