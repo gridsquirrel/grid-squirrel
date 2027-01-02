@@ -42,12 +42,8 @@ extension LoadTimingView {
             }
         }
         // The counter is part of the id, so a scheduled refresh re-runs the pass and re-arms the task.
-        .task(id: RefreshKey(dueAt: refresh, count: staleRefreshes)) {
-            guard let refresh else { return }
-            // A second past the boundary, so the next pass sees it as passed.
-            let delay = max(0, refresh.timeIntervalSinceNow) + 1
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            staleRefreshes &+= 1
+        .task(id: lifecycle.refreshKey(refresh)) {
+            await lifecycle.redraw(at: refresh, now: .now)
         }
     }
 
@@ -122,12 +118,12 @@ extension LoadTimingView {
     @ViewBuilder
     private func batteryCard(_ pass: SmartShiftPass, timeline: EvTimelineModel.Ready? = nil,
                              answer: SmartShiftAnswer? = nil) -> some View {
-        let plan = evCalendar.forecast.batteryPlan(for: pass, beforeEdit: forecastsBeforeEdit[pass.job.id])
+        let plan = evCalendar.forecast.batteryPlan(for: pass, beforeEdit: lifecycle.forecastsBeforeEdit[pass.job.id])
         if let level = SmartShiftBatteryLevel(profile: pass.job, plan: plan) {
             SmartShiftBatteryCard(level: level) {
                 // The sheet opens on the level the card shows, not the job's older saved one.
                 let shown = plan == nil ? nil : level.percent
-                if let timeline, let answer { batteryEdit = TimelineSnapshot(baseline: timeline, answer: answer) }
+                if let timeline, let answer { lifecycle.beginEdit(timeline, answer: answer) }
                 openCarSheet(for: pass.job, shownCharge: shown)
             }
         }
@@ -164,7 +160,7 @@ extension LoadTimingView {
                 Button("Retry") {
                     if let request {
                         timeline.retry(request)
-                        timelineRetry &+= 1
+                        lifecycle.retryTimeline()
                     } else {
                         Task { await refreshAll() }
                     }

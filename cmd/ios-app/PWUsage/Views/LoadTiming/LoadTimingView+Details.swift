@@ -43,7 +43,7 @@ extension LoadTimingView {
             footer: detailsFooter(forecastNotes: notes, usesSolar: evaluation.projection == .forecast),
             capturedAt: pass.now,
             diagnostics: diagnostics,
-            initialChoice: pickedChoice.flatMap { $0.jobID == pass.job.id ? $0.choice : nil })
+            initialChoice: lifecycle.choice(for: pass.job.id))
     }
 
     private func planContent(_ plan: EvVehicleChargePlan) -> SmartShiftDetailsSnapshot.Content {
@@ -55,7 +55,7 @@ extension LoadTimingView {
 
     private func estimateContent(_ pass: SmartShiftPass, evaluation: SmartShiftEvaluation,
                                  verdict: SmartShiftVerdict) -> SmartShiftDetailsSnapshot.Content {
-        let picked = pickedChoice.flatMap { $0.jobID == pass.job.id ? $0.choice : nil }
+        let picked = lifecycle.choice(for: pass.job.id)
         let screen = SmartShiftPresentation.ScreenInputs(
             timing: pass.timing, now: pass.now, billingCycleEnd: pass.billingCycleEnd,
             currencyCode: currencyCode, timeZone: timeZone)

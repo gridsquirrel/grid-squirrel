@@ -21,9 +21,7 @@ struct LoadTimingView: View {
 
     @ObservedObject var profileStore: LoadProfileStore
     @State var isProfileSheetPresented = false
-    /// The car whose charge sheet is open, fixed when it opened so a switch of job can't change it.
-    @State var batteryEdit: TimelineSnapshot?
-    @State var previousTimeline: TimelineSnapshot?
+    @State var lifecycle = SmartShiftPageLifecycle<EvTripsModel>()
     @State var carSheet: SmartShiftCarSheetTarget?
     @State var isSolarForecastSheetPresented = false
     @State var isCalendarSettingsPresented = false
@@ -31,7 +29,6 @@ struct LoadTimingView: View {
     @State var weekReturn: String?
     @State var weekDestination: (ready: EvTimelineModel.Ready, key: String)?
     @State var simulation = EvSimulationModel()
-    @State var checkedCharges: ChargePlanTask?
     @State var timeline = EvTimelineModel()
     /// The full-screen trips map while it is open, opened by "See all trips" or a tap on the page's map. It is
     /// made when opened, so it holds the car, home and sign-in it was opened for.
@@ -41,12 +38,6 @@ struct LoadTimingView: View {
     @State var detailsSnapshot: SmartShiftDetailsSnapshot?
     /// Set when the details sheet asks for the solar settings; the second sheet opens once the first is gone.
     @State var solarHandoff = SmartShiftSheetHandoff()
-    @State var pickedChoice: PickedChoice?
-    /// Bumped when the answer goes stale on its own (see `SmartShiftRefreshTimes`), to run a body pass.
-    @State var staleRefreshes = 0
-    /// By job, the `generatedAt` of the forecast on screen when the owner last set that car's level: it
-    /// predates the edit.
-    @State var forecastsBeforeEdit: [String: String] = [:]
     /// False once the answer headline scrolls away, which moves it into the bar under the title.
     @State var heroIsVisible = true
     @State var heroTracking = ScrollHero.Tracking()
@@ -55,20 +46,6 @@ struct LoadTimingView: View {
     @State var barAnswer = SmartShiftBarAnswer()
     /// Every job's short answer, kept for the title menu for the same reason.
     @State var menuAnswers: [String: SmartShiftAnswer] = [:]
-
-    @State var timelineRetry = 0
-
-    /// What re-arms the page's refresh task: the next time one is due, and how many have fired.
-    struct RefreshKey: Equatable {
-        let dueAt: Date?
-        let count: Int
-    }
-
-    /// The start time chosen in the details sheet for one job, so reopening the sheet lands on it.
-    struct PickedChoice: Equatable {
-        let jobID: String
-        let choice: SmartShiftChoiceID
-    }
 
     init(
         coordinator: DashboardCoordinator, site: MobileSite, isSelected: Bool = true,
@@ -114,7 +91,7 @@ struct LoadTimingView: View {
         .task { await coordinator.loadTimingDetailAppeared() }
         .onChange(of: isSelected) { _, active in
             if !active {
-                checkedCharges = nil
+                lifecycle.leftTab()
                 simulation.reset()
             }
         }
@@ -142,14 +119,13 @@ struct LoadTimingView: View {
             if let sheet = allTrips, !sheet.model.isOpen(forJobs: ids) { allTrips = nil }
         }
         .onChange(of: SmartShiftJobMenu.shownJobID(store: profileStore)) {
-            batteryEdit = nil
-            previousTimeline = nil
+            lifecycle.changedJob()
             weekReturn = nil
             weekMap = nil
         }
         .onChange(of: profileStore.lastLevelEdit) { _, edit in
             guard let edit else { return }
-            forecastsBeforeEdit[edit.jobID] = evCalendar.displayedForecast?.generatedAt
+            lifecycle.recordEdit(job: edit.jobID, forecast: evCalendar.displayedForecast?.generatedAt)
         }
         .onChange(of: isProfileSheetPresented) { wasPresented, isNowPresented in
             if wasPresented && !isNowPresented { refreshCalendarForecast() }
@@ -262,16 +238,9 @@ struct LoadTimingView: View {
     }
 
     private func watchPlanExpiry() async {
-        let watch = expiryWatch
-        if watch.expired != nil {
-            Task { await evCalendar.refreshExpiredForecast() }
-            return
+        await lifecycle.watch(expiryWatch, now: coordinator.now()) {
+            await evCalendar.refreshExpiredForecast()
         }
-        guard let next = watch.next else { return }
-        let delay = max(0, next.timeIntervalSince(coordinator.now())) + 1
-        do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-        Task { await evCalendar.refreshExpiredForecast() }
-        staleRefreshes &+= 1
     }
 
     /// Set while a car with a calendar is on screen in the selected tab, so trips load only when they are

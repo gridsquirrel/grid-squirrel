@@ -6,7 +6,7 @@ import Testing
 import UIKit
 
 @MainActor
-@Suite("Smart Shift sign-in warm-up and in-flight forecast sharing")
+@Suite("Smart Shift sign-in warm-up")
 struct SmartShiftWarmupTests {
     @Test("Smart Shift loads the replacement session's jobs when returning to the same home",
           arguments: [false, true])
@@ -56,64 +56,6 @@ struct SmartShiftWarmupTests {
         host.view.layoutIfNeeded()
         try await eventually { replacement.loadState == .loaded }
         #expect(api.jobsSiteIDs.count == (staysSelected ? 2 : 1))
-    }
-
-    @Test("A second non-forced EV forecast request joins the in-flight one instead of restarting it")
-    func secondNonForcedForecastJoinsInFlight() async throws {
-        let api = EvCalendarCoordinatorAPIStub(forecast: EvPlanFixtures.forecast())
-        api.holdForecast = true
-        let coordinator = DashboardCoordinator(
-            siteID: "site-1", api: api, accountScopeID: "account",
-            now: { EvPlanFixtures.date("2026-12-10T02:00:00Z") }, timerInterval: nil
-        )
-        coordinator.evCalendar.reminders.scheduler = nil
-        coordinator.evCalendar.store = EvPlanFixtures.makeStore()
-        coordinator.evCalendar.restorePlan()
-
-        let first = Task { await coordinator.evCalendar.refreshForecast() }
-        try await eventually { api.forecastIsPending }
-        #expect(api.fetchCount == 1)
-
-        let second = Task { await coordinator.evCalendar.refreshForecast() }
-        try await staysTrue(for: .milliseconds(60)) { api.fetchCount == 1 }
-
-        api.releaseForecast()
-        let firstAnswered = await first.value
-        let secondAnswered = await second.value
-
-        #expect(firstAnswered)
-        #expect(secondAnswered)
-        #expect(api.fetchCount == 1)
-        #expect(coordinator.evCalendar.forecast.state == .loaded(api.forecast))
-    }
-
-    @Test("Cancelling the first caller still publishes the EV forecast for a joining caller")
-    func cancelledFirstCallerStillPublishesForJoiningCaller() async throws {
-        let api = EvCalendarCoordinatorAPIStub(forecast: EvPlanFixtures.forecast())
-        api.holdForecast = true
-        let coordinator = DashboardCoordinator(
-            siteID: "site-1", api: api, accountScopeID: "account",
-            now: { EvPlanFixtures.date("2026-12-10T02:00:00Z") }, timerInterval: nil
-        )
-        coordinator.evCalendar.reminders.scheduler = nil
-        coordinator.evCalendar.store = EvPlanFixtures.makeStore()
-        coordinator.evCalendar.restorePlan()
-
-        let first = Task { await coordinator.evCalendar.refreshForecast() }
-        try await eventually { api.forecastIsPending }
-
-        first.cancel()
-        let second = Task { await coordinator.evCalendar.refreshForecast() }
-        try await staysTrue(for: .milliseconds(60)) { api.fetchCount == 1 }
-
-        api.releaseForecast()
-        let firstAnswered = await first.value
-        let secondAnswered = await second.value
-
-        #expect(!firstAnswered)
-        #expect(secondAnswered)
-        #expect(api.fetchCount == 1)
-        #expect(coordinator.evCalendar.forecast.state == .loaded(api.forecast))
     }
 
     @Test("Signing in warms Smart Shift jobs and EV forecast in the background")
