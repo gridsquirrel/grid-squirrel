@@ -97,7 +97,7 @@ extension PWUsageAppModel {
         jobsStores.retainSites(homes.ids)
         siteStore?.storeSites(availableSites)
         sessionVerified = true
-        controlSiteStore?.save(availableSites.map { BatteryHoldControlSite(id: $0.id, name: $0.name) })
+        controlSiteStore?.save(availableSites.map { .init(id: $0.id, name: $0.name) })
         liveActivities?.sitesAuthorized(availableSites)
         let savedID = userDefaults.string(forKey: Self.selectedSiteDefaultsKey)
         guard let selection = homes.selection(

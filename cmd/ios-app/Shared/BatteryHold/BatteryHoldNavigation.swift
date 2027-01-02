@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import PWUsageCore
 
 enum BatteryHoldControlIdentity {
     static let kind = "fm.rodeo.pwusage.battery-hold"
@@ -36,28 +37,9 @@ enum NavigationScheme {
 }
 
 enum BatteryHoldLink {
-    static func url(siteID: String) -> URL {
-        var parts = URLComponents()
-        parts.scheme = NavigationScheme.current
-        parts.host = "battery-hold"
-        parts.queryItems = [URLQueryItem(name: "site", value: siteID)]
-        // The scheme and host are literals and URLComponents encodes the query
-        // value, so these components always form a URL.
-        guard let url = parts.url else {
-            preconditionFailure("Battery hold link components must form a URL")
-        }
-        return url
-    }
-
-    static func siteID(from url: URL) -> String? {
-        guard url.scheme == NavigationScheme.current, url.host == "battery-hold",
-              url.path.isEmpty, url.fragment == nil,
-              let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let items = parts.queryItems, items.count == 1,
-              items[0].name == "site", let id = items[0].value,
-              !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return id
-    }
+    private static let link = BatterySaverLink(scheme: NavigationScheme.current)
+    static func url(siteID: String) -> URL { link.url(siteID: siteID) }
+    static func siteID(from url: URL) -> String? { link.siteID(from: url) }
 }
 
 enum DashboardLink {

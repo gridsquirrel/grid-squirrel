@@ -27,7 +27,7 @@ struct BatteryHoldSetupSection: View {
                 .pickerStyle(.segmented)
                 .frame(minHeight: 44)
             }
-            if preview.target == 80 && preview.charge.percent > 80 {
+            if preview.showsDischargeWarning {
                 Text("Your Powerwall can discharge to 80%.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
@@ -63,11 +63,11 @@ struct BatteryHoldSetupSection: View {
             Menu {
                 durationOption(.automatic)
                 Divider()
-                ForEach([2, 4, 6, 8], id: \.self) { hours in
+                ForEach(BatterySaverDuration.quickHours, id: \.self) { hours in
                     durationOption(.timer(hours))
                 }
                 Menu("More Durations") {
-                    ForEach(1 ... 24, id: \.self) { hours in
+                    ForEach(BatterySaverDuration.timerHours, id: \.self) { hours in
                         durationOption(.timer(hours))
                     }
                 }
