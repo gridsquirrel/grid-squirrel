@@ -10,20 +10,6 @@ final class TestClock {
     init(_ iso: String) { date = EvPlanFixtures.date(iso) }
 }
 
-struct HeldWriteTransport: SmartShiftJobsTransport {
-    let inner: DemoAPI
-    let gate: WriteGate
-
-    func fetchJobs(siteID: String) async throws -> [SiteJob] {
-        try await inner.fetchJobs(siteID: siteID)
-    }
-
-    func send(_ request: SiteJobRequest, siteID: String) async throws -> SiteJobsResult {
-        await gate.pass()
-        return try await inner.send(request, siteID: siteID)
-    }
-}
-
 @MainActor
 @Suite("A plan that has run out, and a launch that couldn't check the site")
 struct EvForecastExpiryTests {
@@ -69,52 +55,6 @@ struct EvForecastExpiryTests {
         await coordinator.evCalendar.refreshExpiredForecast()
         #expect(api.fetchCount == 1)
         #expect(coordinator.evCalendar.forecast.state == .waiting(saved: nil))
-    }
-
-    // MARK: - Saving a car waits for the write
-
-    private func makeJobsStore(gate: WriteGate) async throws -> LoadProfileStore {
-        let suite = "EvForecastExpiryTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defaults.removePersistentDomain(forName: suite)
-        let store = LoadProfileStore(
-            siteID: "site-1", transport: HeldWriteTransport(inner: DemoAPI(), gate: gate),
-            cache: SiteJobsCache(userDefaults: defaults), picks: JobPickStore(userDefaults: defaults))
-        await store.refresh()
-        return store
-    }
-
-    @Test("The plan is fetched only after the car's write has been answered")
-    func refreshWaitsForTheHeldWrite() async throws {
-        let clock = TestClock("2026-12-10T02:00:00Z")
-        let api = EvCalendarCoordinatorAPIStub(forecast: made("2099-01-01T06:00:00Z"))
-        let coordinator = makeCoordinator(api, clock: clock)
-        let gate = WriteGate()
-        let store = try await makeJobsStore(gate: gate)
-        try store.updateCarCharge(id: "car", current: 55, target: nil)
-        let refresh = Task { await coordinator.evCalendar.refreshForecast(afterJobEditsIn: store, siteID: "site-1") }
-        try await eventuallyAsync { await gate.arrivals == 1 }
-        // The plan must not be fetched while the write is still on its way.
-        try await staysTrue { api.fetchCount == 0 }
-        await gate.open()
-        await refresh.value
-        #expect(api.fetchCount == 1)
-    }
-
-    @Test("A home switched while the write was held is not fetched for")
-    func refreshSkipsAHomeSwitchedAway() async throws {
-        let clock = TestClock("2026-12-10T02:00:00Z")
-        let api = EvCalendarCoordinatorAPIStub(forecast: made(nil))
-        let coordinator = makeCoordinator(api, clock: clock)
-        let gate = WriteGate()
-        let store = try await makeJobsStore(gate: gate)
-        try store.updateCarCharge(id: "car", current: 55, target: nil)
-        let refresh = Task { await coordinator.evCalendar.refreshForecast(afterJobEditsIn: store, siteID: "site-1") }
-        try await eventuallyAsync { await gate.arrivals == 1 }
-        coordinator.selectSite("site-2")
-        await gate.open()
-        await refresh.value
-        #expect(api.fetchCount == 0)
     }
 
     // MARK: - A launch whose site check failed

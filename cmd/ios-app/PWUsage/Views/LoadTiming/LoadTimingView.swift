@@ -37,9 +37,7 @@ struct LoadTimingView: View {
     /// made when opened, so it holds the car, home and sign-in it was opened for.
     @State var allTrips: EvTripsPresentation?
     @State var confirmingCharge = false
-    @State var editingEfficiency = false
-    @State var editingJobDraft: ProfileDraft?
-    @State var jobEditorError: String?
+    @State var jobEditor = JobEditor()
     @State var detailsSnapshot: SmartShiftDetailsSnapshot?
     /// Set when the details sheet asks for the solar settings; the second sheet opens once the first is gone.
     @State var solarHandoff = SmartShiftSheetHandoff()
@@ -64,13 +62,6 @@ struct LoadTimingView: View {
     struct RefreshKey: Equatable {
         let dueAt: Date?
         let count: Int
-    }
-
-    /// What re-runs the reminder link: the link itself, and the jobs it may be waiting for.
-    struct ReminderLinkKey: Equatable {
-        let jobID: String?
-        let loadState: JobsLoadState
-        let jobIDs: [String]
     }
 
     /// The start time chosen in the details sheet for one job, so reopening the sheet lands on it.
@@ -141,10 +132,8 @@ struct LoadTimingView: View {
             guard tripsLoadKey != nil else { return }
             await evCalendar.refreshMapStopsIfNeeded(force: false)
         }
-        .task(id: ReminderLinkKey(
-            jobID: coordinator.focusedEvVehicleJobID, loadState: profileStore.loadState,
-            jobIDs: profileStore.profiles.map(\.id))) {
-                await applyReminderLink()
+        .task(id: coordinator.reminderKey(for: profileStore)) {
+            await coordinator.applyReminderLink(siteID: site.id, store: profileStore)
         }
         .onChange(of: profileStore.profiles.map(\.id)) { _, ids in
             // A car deleted elsewhere closes its charge sheet and its full-screen trips rather than leaving
@@ -295,7 +284,7 @@ struct LoadTimingView: View {
     /// waits (the store keeps its message) and appears when the last sheet closes.
     var isPresentingSheet: Bool {
         isProfileSheetPresented || carSheet != nil || isSolarForecastSheetPresented
-            || isCalendarSettingsPresented || allTrips != nil || weekMap != nil || editingJobDraft != nil
+            || isCalendarSettingsPresented || allTrips != nil || weekMap != nil || jobEditor.draft != nil
             || detailsSnapshot != nil
     }
 
@@ -307,32 +296,6 @@ struct LoadTimingView: View {
 
     func selectJob(_ id: String) {
         try? profileStore.selectProfile(id: id)
-    }
-
-    /// Opens the car a reminder named. A link that arrives before the jobs have loaded waits for them; one
-    /// whose job isn't there once they have is dropped (after one fresh fetch, in case the list is old). A home
-    /// switch or sign-out clears it in the coordinator.
-    func applyReminderLink() async {
-        guard let jobID = coordinator.focusedEvVehicleJobID, site.id == coordinator.selectedSiteID else { return }
-        func action() -> SmartShiftReminderLink.Action {
-            SmartShiftReminderLink.action(
-                jobID: jobID, jobIDs: profileStore.profiles.map(\.id), loadState: profileStore.loadState)
-        }
-        var next = action()
-        if next == .drop {
-            await profileStore.refresh()
-            guard coordinator.focusedEvVehicleJobID == jobID else { return }
-            next = action()
-        }
-        switch next {
-        case .select:
-            selectJob(jobID)
-            coordinator.focusedEvVehicleJobID = nil
-        case .drop:
-            coordinator.focusedEvVehicleJobID = nil
-        case .wait:
-            break
-        }
     }
 
     /// Fetches the plan again once the jobs store has sent the person's edits, so it answers from them.
