@@ -11,7 +11,7 @@ extension EvCalendarSession {
             return
         }
         let scope = loadSaved ? self.scope : nil
-        if let scope { awaitingLocationForecast = store.needsLocationForecast(for: scope) }
+        if let scope { locationState.restore(pending: store.needsLocationForecast(for: scope)) }
         let snapshot = awaitingLocationForecast ? nil : scope.flatMap { store.snapshot(for: $0) }
         if snapshot?.forecast.hasStaleTripEstimates == true { requireFreshDistances() }
         if let scope, awaitingLocationForecast {
@@ -113,7 +113,7 @@ extension EvCalendarSession {
         // A dismissed sheet still owes the verified home its status update.
         defer {
             if afterLocationSave, isCurrent(siteID: siteID, generation: generation) {
-                locationSyncRevision += 1
+                locationState.finishTripSync()
             }
         }
         guard !forecast.refreshFailed, let live = forecast.live else { return false }
@@ -150,7 +150,7 @@ extension EvCalendarSession {
         let session = EvForecastModel.Session(
             siteID: siteID, api: api,
             isCurrent: { [self] in isCurrent(siteID: siteID, generation: generation) },
-            validate: { [self] in try validateRequestedForecast($0, siteID: siteID) },
+            validate: { [self] in try locationState.validate($0, siteID: siteID) },
             apply: { [self] in await applyForecast($0, generation: generation) })
         return await forecast.refresh(
             mode, bypassCooldown: bypassCooldown, session: session, onCooldown: syncReminders)
