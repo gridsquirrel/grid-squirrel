@@ -39,7 +39,7 @@ import UserNotifications
             let center = SpyNotificationCenter()
             let scheduler = EvChargeNotificationScheduler(center: center)
             let beta = URL(string: "https://beta.gridsquirrel.app")
-            let forecast = EvChargeNotificationSchedulerTests().makeForecast()
+            let forecast = EvPlanFixtures.reminderForecast()
             let now = try #require(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
             let plan = try #require(EvChargeNotificationPlanner.planNotifications(
                 siteID: forecast.siteId, forecast: forecast, now: now, deliveredCycleKeys: []

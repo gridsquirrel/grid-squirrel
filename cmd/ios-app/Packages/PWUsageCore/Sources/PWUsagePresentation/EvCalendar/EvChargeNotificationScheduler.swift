@@ -1,57 +1,48 @@
 import Foundation
 import PWUsageCore
-import UserNotifications
+
+enum ChargeReminderPermission {
+    case notDetermined, denied, authorized, provisional, ephemeral, unknown
+
+    var allowsDelivery: Bool {
+        switch self {
+        case .authorized, .provisional, .ephemeral: true
+        case .denied, .notDetermined, .unknown: false
+        }
+    }
+}
+
+struct ChargeReminderNotice {
+    enum Trigger {
+        case calendar(Date, TimeZone)
+        #if DEBUG
+            case preview
+        #endif
+    }
+
+    let identifier: String
+    let title: String
+    let body: String
+    let link: URL
+    let trigger: Trigger
+    static let soundFileName = "ChargeTap.wav"
+}
 
 @MainActor
-protocol EvChargeNotificationCenter: AnyObject {
-    func authorizationStatus() async -> UNAuthorizationStatus
+protocol ChargeReminderDelivery: AnyObject {
+    func permission() async -> ChargeReminderPermission
     func requestAuthorization() async throws -> Bool
     func pendingNotificationIdentifiers() async -> [String]
     func deliveredNotificationIdentifiers() async -> [String]
     func removeDeliveredNotifications(withIdentifiers identifiers: [String])
-    func addNotificationRequest(_ request: UNNotificationRequest) async throws
+    func addNotificationRequest(_ request: ChargeReminderNotice) async throws
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
 }
 
+/// Serialize home refreshes and account cleanup against one delivery queue.
+/// The device adapter converts the notice to the platform's notification request.
 @MainActor
-final class SystemEvChargeNotificationCenter: EvChargeNotificationCenter {
-    static let shared = SystemEvChargeNotificationCenter()
-    private var center: UNUserNotificationCenter { .current() }
-
-    func authorizationStatus() async -> UNAuthorizationStatus {
-        let settings = await center.notificationSettings()
-        return settings.authorizationStatus
-    }
-
-    func requestAuthorization() async throws -> Bool {
-        try await center.requestAuthorization(options: [.alert, .sound])
-    }
-
-    func pendingNotificationIdentifiers() async -> [String] {
-        let requests = await center.pendingNotificationRequests()
-        return requests.map(\.identifier)
-    }
-
-    func deliveredNotificationIdentifiers() async -> [String] {
-        await center.deliveredNotifications().map(\.request.identifier)
-    }
-
-    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
-        center.removeDeliveredNotifications(withIdentifiers: identifiers)
-    }
-
-    func addNotificationRequest(_ request: UNNotificationRequest) async throws {
-        try await center.add(request)
-    }
-
-    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
-        center.removePendingNotificationRequests(withIdentifiers: identifiers)
-    }
-}
-
-@MainActor
-final class EvChargeNotificationScheduler {
-    static let shared = EvChargeNotificationScheduler()
+final class EvChargeNotificationScheduler: ChargeReminderScheduling {
     private var generation = 0
     private var pendingWork: Task<Void, Never>?
     private struct PendingCycle: Equatable {
@@ -61,31 +52,30 @@ final class EvChargeNotificationScheduler {
 
     private static let deliveredKeysDefaultsKey = "pwusage.evChargeNudges.delivered.v3"
     private static let pendingCyclesDefaultsKey = "pwusage.evChargeNudges.pending.v3"
-    private static let soundFileName = "ChargeTap.wav"
     private static let maximumStoredKeys = 48
 
-    private let center: any EvChargeNotificationCenter
+    private let center: any ChargeReminderDelivery
     private let userDefaults: UserDefaults
 
     init(
-        center: any EvChargeNotificationCenter = SystemEvChargeNotificationCenter.shared,
+        center: any ChargeReminderDelivery,
         userDefaults: UserDefaults = .standard
     ) {
         self.center = center
         self.userDefaults = userDefaults
     }
 
-    func authorizationStatus() async -> UNAuthorizationStatus {
-        await center.authorizationStatus()
+    func authorizationStatus() async -> ChargeReminderPermission {
+        await center.permission()
     }
 
-    func requestAuthorization() async -> UNAuthorizationStatus {
+    func requestAuthorization() async -> ChargeReminderPermission {
         _ = try? await center.requestAuthorization()
-        return await center.authorizationStatus()
+        return await center.permission()
     }
 
     func sync(siteID: String, forecast: EvCalendarForecast, now: Date,
-              savedSessions: [String: [EvPlannedChargeSession]] = [:]) async -> UNAuthorizationStatus {
+              savedSessions: [String: [EvPlannedChargeSession]] = [:]) async -> ChargeReminderPermission {
         let currentGeneration = generation
         return await enqueue {
             await self.reconcile(siteID: siteID, forecast: forecast, now: now, generation: currentGeneration,
@@ -96,10 +86,10 @@ final class EvChargeNotificationScheduler {
     private func reconcile(
         siteID: String, forecast: EvCalendarForecast, now: Date, generation currentGeneration: Int,
         savedSessions: [String: [EvPlannedChargeSession]]
-    ) async -> UNAuthorizationStatus {
-        let status = await center.authorizationStatus()
+    ) async -> ChargeReminderPermission {
+        let status = await center.permission()
         guard currentGeneration == generation else { return status }
-        guard Self.isAuthorized(status), forecast.hasCalendars else {
+        guard status.allowsDelivery, forecast.hasCalendars else {
             await removePending(for: siteID)
             return status
         }
@@ -129,7 +119,10 @@ final class EvChargeNotificationScheduler {
                pendingCycles[plan.identifier] == PendingCycle(cycleKey: plan.cycleKey, signature: signature) {
                 continue
             }
-            guard let request = Self.makeNotificationRequest(for: plan, timeZone: timeZone) else { continue }
+            let request = ChargeReminderNotice(
+                identifier: plan.identifier, title: plan.title, body: plan.body,
+                link: plan.deepLinkURL, trigger: .calendar(plan.fireDate, timeZone)
+            )
             do {
                 try await center.addNotificationRequest(request)
                 guard currentGeneration == generation else { return status }
@@ -264,74 +257,18 @@ final class EvChargeNotificationScheduler {
     }
 
     private static func planSignature(_ plan: EvChargeNotificationRequest) -> String {
-        "\(Int(plan.fireDate.timeIntervalSince1970))|\(plan.body)|\(soundFileName)"
-    }
-
-    private static func isAuthorized(_ status: UNAuthorizationStatus) -> Bool {
-        switch status {
-        case .authorized, .provisional, .ephemeral: true
-        case .notDetermined, .denied: false
-        @unknown default: false
-        }
-    }
-
-    private static func makeNotificationRequest(
-        for plan: EvChargeNotificationRequest,
-        timeZone: TimeZone
-    ) -> UNNotificationRequest? {
-        let content = notificationContent(title: plan.title, body: plan.body, link: plan.deepLinkURL)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: plan.fireDate)
-        components.calendar = calendar
-        components.timeZone = timeZone
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
-        return UNNotificationRequest(identifier: plan.identifier, content: content, trigger: trigger)
-    }
-
-    private static func notificationContent(title: String, body: String, link: URL) -> UNNotificationContent {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = UNNotificationSound(named: UNNotificationSoundName(soundFileName))
-        content.userInfo = ["deepLink": link.absoluteString]
-        return content
+        "\(Int(plan.fireDate.timeIntervalSince1970))|\(plan.body)|\(ChargeReminderNotice.soundFileName)"
     }
 
     #if DEBUG
-        static func canTestReminder(apiOrigin: URL?) -> Bool {
-            guard let host = apiOrigin?.host?.lowercased() else { return false }
-            return !AppConfiguration.releasedAPIOriginHosts.contains(host)
-        }
-
-        func scheduleTestReminder(
-            siteID: String, apiOrigin: URL?, forecast: EvCalendarForecast? = nil, now: Date = .now
-        ) async -> Bool {
-            guard Self.canTestReminder(apiOrigin: apiOrigin),
-                  let link = EvChargeNotificationPlanner.smartShiftDeepLink(siteID: siteID, vehicleJobID: "")
-            else { return false }
+        func enqueuePreview(_ notice: ChargeReminderNotice) async -> Bool {
             let currentGeneration = generation
             return await enqueue { [self] in
-                guard Self.isAuthorized(await center.authorizationStatus()), generation == currentGeneration
-                else { return false }
-                let plan = forecast.flatMap { forecast -> EvChargeNotificationRequest? in
-                    guard forecast.siteId == siteID else { return nil }
-                    return EvChargeNotificationPlanner.planNotifications(
-                        siteID: siteID, forecast: forecast, now: now, deliveredCycleKeys: []
-                    ).min { $0.fireDate < $1.fireDate }
-                }
-                let content = Self.notificationContent(
-                    title: plan.map { "Test · " + $0.title } ?? "Test · Example EV: good time to charge",
-                    body: plan?.body ?? "Plug in at 8:00 PM to charge to 80% (Off-Peak).",
-                    link: plan?.deepLinkURL ?? link
-                )
-                // Sign-out clears this prefix. No home or charging cycle owns the test.
-                let request = UNNotificationRequest(
-                    identifier: "ev-charge-test", content: content,
-                    trigger: UNTimeIntervalNotificationTrigger(timeInterval: 10, repeats: false)
-                )
+                let permission = await center.permission()
+                guard permission.allowsDelivery,
+                      generation == currentGeneration else { return false }
                 do {
-                    try await center.addNotificationRequest(request)
+                    try await center.addNotificationRequest(notice)
                     return true
                 } catch {
                     return false

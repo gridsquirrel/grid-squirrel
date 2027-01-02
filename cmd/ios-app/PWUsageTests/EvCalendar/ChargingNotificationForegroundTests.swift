@@ -21,7 +21,8 @@ struct ChargingNotificationForegroundTests {
         for status in [UNAuthorizationStatus.denied, .authorized] {
             center.status = status
             coordinator.scenePhaseChanged(isActive: true)
-            try await eventually { coordinator.evCalendar.reminders.status == status }
+            let expected: ChargeReminderPermission = status == .denied ? .denied : .authorized
+            try await eventually { coordinator.evCalendar.reminders.status == expected }
             coordinator.scenePhaseChanged(isActive: false)
         }
     }

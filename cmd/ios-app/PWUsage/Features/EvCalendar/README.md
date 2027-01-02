@@ -30,7 +30,11 @@ for a missing weather location.
 `PWUsagePresentation/EvCalendar/EvForecastModel` owns shared requests, expiry, cooldown and Smart Shift prompts.
 `PWUsageHistory/EvPlanStore` owns protected snapshots, saved choices and location markers.
 The native `ChargeReminderSession` owns permission response ordering and decides when to read
-saved choices or reconcile a live forecast. The app adapts the system notification scheduler.
+saved choices or reconcile a live forecast. The native `EvChargeNotificationScheduler` serializes schedule changes,
+tracks pending and delivered charge cycles and clears reminders on sign-out. The app maps
+system permissions and creates calendar triggers, sound and deep links in
+`SystemEvChargeNotificationCenter`. The Smart Shift bell uses `ChargingNotificationsPresentation`
+for visibility, permission actions and accessibility copy.
 The native calendar session coordinates these parts. A calendar sync includes both the forecast and its trips.
 A failed session check keeps offline readings while cancelling network work. A changed location hides
 old distances until a fresh forecast validates them. Sign-out clears the in-memory plan and reminders.
