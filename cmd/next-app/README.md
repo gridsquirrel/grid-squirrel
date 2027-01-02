@@ -142,8 +142,10 @@ Binaryen to check both limits locally.
 
 The change classifier prepares Wasm on the same Linux runner for code changes.
 CI restores the shared Wasm binary before starting Swift.
-The key covers the Swift source tree, bridge, build script, Swift version, and
-workflow pins. A miss builds the shared `PWUsageCore` Wasm binary (`wasm/pwusage-core.wasm`,
+The build script uses the same Swift source list for staging and for its
+`--cache-inputs` mode. The key includes those files (including the bridge),
+the build script, Swift version, and CI workflow with its toolchain pins.
+Changes elsewhere in Core reuse the cached binary. A miss builds the shared `PWUsageCore` Wasm binary (`wasm/pwusage-core.wasm`,
 bridging Bill Pricing, Solar Layout Detection, Solar Forecasting, Smart Shift,
 Solar Health, Savings, and Payback) with Swift 6.4.3, optimizes it with
 `wasm-opt -O1`, and transfers it to the web test, build, and preview jobs as a

@@ -58,6 +58,15 @@ npm run test:fleet # integration tests against the Tesla Fleet API
 `npm test` on its own starts Vitest in watch mode and never exits; always add `--run` when you
 need a command that finishes.
 
+## Swift dependencies for web Wasm
+
+When adding a Swift dependency to the web Wasm build, check the `sources` array in
+[`scripts/build-pwusage-core-wasm.sh`](scripts/build-pwusage-core-wasm.sh). Existing
+`*.swift` globs include new files directly in those directories. Add any uncovered
+file or module glob to that array only. Both compilation and the CI cache key use it.
+Verify with `bash scripts/build-pwusage-core-wasm.sh` from this directory and
+`bash .github/test-wasm-cache.sh` from the repository root.
+
 ## Verification (before finishing)
 
 Run these from `cmd/next-app`, in this order; fix anything that fails:

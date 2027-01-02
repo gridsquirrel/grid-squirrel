@@ -9,6 +9,37 @@ app_dir="$(cd "$(dirname "$0")/.." && pwd)"
 # comes first on PATH and is usually a different release, so fall back to the matching
 # swift.org toolchain when one is installed.
 cd "$app_dir"
+
+# Expand the same paths for staging and CI cache lookup, before loading Swift.
+core=../ios-app/Packages/PWUsageCore/Sources
+sources=(
+    wasm/PWUsageCoreBridge.swift
+    "$core"/PWUsageCore/BillPricing/{BillOutlook,BillOutlookShift}.swift
+    "$core"/PWUsageCore/SharedModels/BillOutlookModels.swift
+    "$core"/PWUsageCore/SolarLayout/SiteHistoryCheckpoints.swift
+    "$core"/PWUsageBilling/*.swift
+    "$core"/PWUsageSavings/*.swift
+    "$core"/PWUsageSolarLayout/*.swift
+    "$core"/PWUsageCalendar/*.swift
+    "$core"/PWUsageSolarHealth/*.swift
+    "$core"/PWUsageSolarForecast/*.swift
+    "$core"/PWUsageSmartShift/*.swift
+)
+
+if [[ "${1:-}" == --cache-inputs ]]; then
+    # Git hashes a symlink's destination name, while cp reads its target.
+    for source in "${sources[@]}"; do
+        if [[ ! -f "$source" || -L "$source" ]]; then
+            echo "Expected a regular Wasm source: $source" >&2
+            exit 1
+        fi
+    done
+    # Include paths, modes and blob IDs. The workflow pins the SDK, image and Binaryen.
+    git --literal-pathspecs ls-tree -z --full-name HEAD -- "${sources[@]}" \
+        .swift-version scripts/build-pwusage-core-wasm.sh ../../.github/workflows/ci.yml
+    exit
+fi
+
 swift_release="swift-$(tr -d '[:space:]' < .swift-version)-RELEASE"
 sdk="${swift_release}_wasm"
 
@@ -35,20 +66,11 @@ if ! swift sdk list 2>/dev/null | grep -qx "$sdk"; then
     echo "Install it with the 'swift sdk install' command in .github/workflows/ci.yml (job scope)." >&2
     exit 1
 fi
-core_dir="$app_dir/../ios-app/Packages/PWUsageCore/Sources/PWUsageCore"
 build_dir="$(mktemp -d)"
 trap 'rm -rf "$build_dir"' EXIT
 
 mkdir -p "$build_dir/Sources/PWUsageCoreWasm"
-cp "$app_dir/wasm/PWUsageCoreBridge.swift" "$build_dir/Sources/PWUsageCoreWasm/"
-cp "$core_dir"/BillPricing/{BillOutlook,BillOutlookShift}.swift "$core_dir"/../PWUsageBilling/*.swift \
-   "$core_dir"/../PWUsageSavings/*.swift \
-   "$core_dir"/SharedModels/BillOutlookModels.swift \
-   "$core_dir"/SolarLayout/SiteHistoryCheckpoints.swift "$core_dir"/../PWUsageSolarLayout/*.swift \
-   "$core_dir"/../PWUsageCalendar/*.swift "$core_dir"/../PWUsageSolarHealth/*.swift \
-   "$core_dir"/../PWUsageSolarForecast/*.swift \
-   "$core_dir"/../PWUsageSmartShift/*.swift \
-   "$build_dir/Sources/PWUsageCoreWasm/"
+cp "${sources[@]}" "$build_dir/Sources/PWUsageCoreWasm/"
 
 cat > "$build_dir/Package.swift" <<'SWIFT'
 // swift-tools-version: 6.0
