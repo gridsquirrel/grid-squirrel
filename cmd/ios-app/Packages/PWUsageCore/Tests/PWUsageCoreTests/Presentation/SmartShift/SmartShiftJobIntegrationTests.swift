@@ -106,6 +106,20 @@ struct SmartShiftJobIntegrationTests {
         #expect(fixture.store.selectedProfileID == "car")
     }
 
+    @Test func offlineLinkSelectsCachedJobWithoutOverridingALaterPick() async throws {
+        let fixture = await JobsStoreFixture(cached: SiteJob.starters(), loaded: false)
+        let session = Session()
+        session.canRequestAccountData = false
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(fixture.store.selectedProfileID == "dryer")
+        #expect(session.focusedEvVehicleJobID == nil)
+        try fixture.store.selectProfile(id: "washer")
+        session.canRequestAccountData = true
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(fixture.store.selectedProfileID == "washer")
+        #expect(await fixture.transport.fetchCount == 0)
+    }
+
     @Test func failedVerificationWaitsForRestoredAccess() async {
         let fixture = await JobsStoreFixture(cached: [], loaded: false)
         let session = Session()

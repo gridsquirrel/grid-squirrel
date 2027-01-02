@@ -28,7 +28,7 @@ extension SmartShiftReminderSession {
     /// A missing job may be newer than the cache. Give it one fresh read before dropping
     /// the link. A replacement session can use the same home and job identifiers.
     func applyReminderLink(siteID: String, store: LoadProfileStore) async {
-        guard !Task.isCancelled, canRequestAccountData else { return }
+        guard !Task.isCancelled else { return }
         guard let jobID = focusedEvVehicleJobID, siteID == selectedSiteID, siteID == store.siteID else { return }
         let generation = siteGeneration
         func action() -> SmartShiftReminderLink.Action {
@@ -36,7 +36,8 @@ extension SmartShiftReminderSession {
         }
         var next = action()
         if next == .drop {
-            guard await store.refreshAndReportPublication(),
+            // Cached picks work offline. Only a missing job needs verified network access.
+            guard canRequestAccountData, await store.refreshAndReportPublication(),
                   !Task.isCancelled, canRequestAccountData, generation == siteGeneration,
                   selectedSiteID == siteID, focusedEvVehicleJobID == jobID else { return }
             next = action()
