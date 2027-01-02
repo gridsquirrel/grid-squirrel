@@ -2,7 +2,6 @@ import PWUsageCore
 import SwiftUI
 
 extension LoadTimingView {
-    typealias TimelineSnapshot = EvTimelineModel.TimelineSnapshot
     typealias TimelineScope = EvTimelineModel.TimelineScope
 
     struct TimelineTask: Equatable {
@@ -24,7 +23,7 @@ extension LoadTimingView {
         let scope = TimelineScope(job: pass.priced.plan?.id, site: site.id, account: coordinator.accountScopeID,
                                   generation: coordinator.siteGeneration, location: evCalendar.locationRevision)
         return .live(scope: scope, forecast: evCalendar.forecast.live, plan: pass.priced.plan,
-                     beforeEdit: forecastsBeforeEdit, trips: evCalendar.trips)
+                     beforeEdit: lifecycle.forecastsBeforeEdit, trips: evCalendar.trips)
     }
 
     func loadTimeline(_ request: EvTimelineModel.Request?) async {

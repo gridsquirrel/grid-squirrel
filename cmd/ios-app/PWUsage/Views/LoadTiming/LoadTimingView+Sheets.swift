@@ -29,7 +29,7 @@ extension LoadTimingView {
                 SmartShiftDetailsView(
                     snapshot: snapshot, solarForecast: { coordinator.solar.diagnostics() },
                     onChoiceChange: { choice in
-                        pickedChoice = PickedChoice(jobID: snapshot.jobID, choice: choice)
+                        lifecycle.select(choice, for: snapshot.jobID)
                     },
                     onOpenSolarSettings: {
                         solarHandoff.request()
@@ -39,11 +39,9 @@ extension LoadTimingView {
     }
 
     private func finishBatteryEdit() {
-        let id = batteryEdit?.id
         let siteID = site.id
-        Task {
+        lifecycle.finishEdit {
             await evCalendar.refreshForecast(afterJobEditsIn: profileStore, siteID: siteID)
-            if batteryEdit?.id == id { batteryEdit?.refreshed = true }
         }
     }
 

@@ -22,11 +22,12 @@ extension LoadTimingView {
             billUnavailable: coordinator.bill.isUnavailable, canRequest: coordinator.canRequestAccountData,
             isSelected: isSelected, awaitingLocation: evCalendar.awaitingLocationForecast,
             awaitingForecast: pass.map(waitingForTimelineForecast) == true)
-        let history = EvTimelineModel.PageHistory(
-            checked: checkedCharges, edit: batteryEdit, previous: previousTimeline)
-        let display = timeline.resolvePage(context, history: history, request: request, content: content,
+        let display = timeline.resolvePage(context, history: lifecycle.history, request: request, content: content,
                                            simulation: simulation)
         let answers = pass?.menuAnswers(displaying: display.answer)
+        // Observe the timer here so expiry recomputes the pass, even when no scroll view is visible.
+        let due = display.route == .page && display.answer != nil ? pass.flatMap(nextPageRefresh) : nil
+        let refresh = lifecycle.refreshKey(due)
         // Keep the request alive across the loading → page transition.
         return ZStack {
             switch display.route {
@@ -39,7 +40,10 @@ extension LoadTimingView {
             case .noResponse: noResponsePage
             }
         }
-        .task(id: TimelineTask(active: isSelected, retry: timelineRetry, request: request)) {
+        .task(id: refresh) {
+            await lifecycle.redraw(at: refresh.dueAt, now: .now)
+        }
+        .task(id: TimelineTask(active: isSelected, retry: lifecycle.timelineRetry, request: request)) {
             guard isSelected else {
                 if let request, timeline.isLoaded(request) { return }
                 timeline.reset()
@@ -48,23 +52,19 @@ extension LoadTimingView {
             await loadTimeline(request)
         }
         .task(id: display.check) {
-            guard !Task.isCancelled, checkedCharges != display.check else { return }
-            await resumeCharges(display.ready)
-            if !Task.isCancelled { checkedCharges = display.check }
+            await lifecycle.resume(display.check) { await resumeCharges(display.ready) }
         }
-        .onChange(of: display.settledCheck, initial: true) { _, settled in
-            if settled != nil, let ready = display.ready, let answer = display.answer {
-                previousTimeline = TimelineSnapshot(baseline: ready, answer: answer)
-            }
+        .onChange(of: display.settledCheck, initial: true) { _, _ in
+            lifecycle.settled(display)
         }
         // Keep the timeline visible while the matching trip list and plan arrive.
         .task(id: display.expiresPlaceholder) {
             guard display.expiresPlaceholder,
                   await SmartShiftLoadingStory.waitForPlaceholder() else { return }
-            previousTimeline = nil
+            lifecycle.expirePlaceholder()
         }
         .onChange(of: display.finishedEdit) { _, settled in
-            if settled { batteryEdit = nil }
+            if settled { lifecycle.clearEdit() }
         }
         .onChange(of: display.checking ? nil : answers, initial: true) { _, answers in
             if let answers { menuAnswers = answers }
@@ -146,5 +146,12 @@ extension LoadTimingView {
             automatic: solar.usesAutomaticForecast, layout: solar.layoutStatus, intervals: solar.intervals,
             context: solar.loadPlanningContext ?? solar.householdPattern)
         return planning.plan(selected: selectedProfile, jobs: profileStore.profiles)
+    }
+
+    private func nextPageRefresh(_ pass: SmartShiftPass) -> Date? {
+        SmartShiftRefreshTimes.next(
+            comparison: pass.priced.plan == nil ? pass.priced.evaluation?.result.comparison : nil,
+            plan: pass.priced.plan, planExpiry: evCalendar.forecast.state.nextPlanExpiry(now: pass.now),
+            now: pass.now)
     }
 }
