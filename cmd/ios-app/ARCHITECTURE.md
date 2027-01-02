@@ -92,6 +92,7 @@ state or copy: `SmartShiftPresentation.evaluate` passes its forecast note to `Sm
 | [`PWUsageDayChart`](Packages/PWUsageCore/Sources/PWUsageDayChart/README.md) | Day navigation, scoped history cache, screen state, chart display, sparklines, forecast, totals and gestures |
 | [`EvCalendar`](Packages/PWUsageCore/Sources/PWUsageCore/EvCalendar/README.md) | EV calendar contracts, efficiency unit conversion, local charge-nudge planner |
 | [`LoadTiming`](Packages/PWUsageCore/Sources/PWUsageCore/LoadTiming/README.md) | Smart Shift storage, sync, active projection and diagnostics |
+| [`PWUsageHistoryProcessing`](Packages/PWUsageCore/Sources/PWUsageHistoryProcessing/README.md) | Site-local history samples, flow completeness and hourly solar readings |
 | [`PWUsageSmartShift`](Packages/PWUsageCore/Sources/PWUsageSmartShift/README.md) | Job rules, charging, tariff timelines, projection choice and estimator |
 | [`Savings`](Packages/PWUsageCore/Sources/PWUsageCore/Savings/README.md) | System cost editing, history preferences and the Solar Health adapter |
 | [`PWUsageSavings`](Packages/PWUsageCore/Sources/PWUsageSavings/README.md) | Savings reports, scenario flows, rate growth and payback |

@@ -9,6 +9,8 @@ let portableTargets: [Target] = [
     .target(name: "PWUsageCalendar", exclude: ["README.md"]),
     .target(name: "PWUsageBilling", dependencies: ["PWUsageCalendar"], exclude: ["README.md"]),
     .testTarget(name: "PWUsageBillingTests", dependencies: ["PWUsageBilling"]),
+    .target(name: "PWUsageHistoryProcessing", dependencies: ["PWUsageBilling"], exclude: ["README.md"]),
+    .testTarget(name: "PWUsageHistoryProcessingTests", dependencies: ["PWUsageHistoryProcessing"]),
     .target(name: "PWUsageSavings", dependencies: ["PWUsageBilling"], exclude: ["README.md"]),
     .target(name: "SavingsTestSupport", dependencies: ["PWUsageBilling"], path: "Tests/SavingsTestSupport"),
     .testTarget(
@@ -51,6 +53,7 @@ let package = Package(
     // Unrecognized scopes or dependency forms fall back to the full package.
     func selectedTargets(_ scope: String, from targets: [Target]) -> [Target] {
         let names = [
+            "history": "PWUsageHistoryProcessingTests",
             "battery": "PWUsageBatterySaverTests",
             "billing": "PWUsageBillingTests", "savings": "PWUsageSavingsTests",
             "layout": "PWUsageSolarLayoutTests", "forecast": "PWUsageSolarForecastTests",
@@ -81,7 +84,7 @@ let package = Package(
             name: "PWUsageCore",
             dependencies: [
                 "PWUsageBatterySaver", "PWUsageBilling", "PWUsageDayChart", "PWUsageSavings", "PWUsageSmartShift",
-                "PWUsageSolarLayout", "PWUsageSolarHealth", "PWUsageSolarForecast"
+                "PWUsageSolarLayout", "PWUsageSolarHealth", "PWUsageSolarForecast", "PWUsageHistoryProcessing"
             ],
             // Each domain folder's README guides contributors; list a new domain's here too.
             exclude: [

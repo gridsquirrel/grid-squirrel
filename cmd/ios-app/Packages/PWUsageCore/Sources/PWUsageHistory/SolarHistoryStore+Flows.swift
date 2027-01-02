@@ -40,44 +40,14 @@ extension SolarHistoryStore {
         skippingIncomplete: Bool
     ) throws -> [EnergyFlowDay]? {
         let state = try archive.load(scope)
-        let daysInRange = state.days
-            .filter { $0.dayStart >= startDate && $0.dayStart <= endDate }
-            .sorted { $0.dayStart < $1.dayStart }
-        guard !daysInRange.isEmpty else { return [] }
-        guard let zone = state.timeZone.flatMap(TimeZone.init(identifier:)) else { return nil }
-        var result: [EnergyFlowDay] = []
-        result.reserveCapacity(daysInRange.count)
-        for stored in daysInRange {
-            guard let load = stored.load,
-                  let grid = stored.grid,
-                  let battery = stored.battery,
-                  let soc = stored.soc else {
-                if skippingIncomplete { continue }
-                return nil
-            }
-            result.append(EnergyFlowDay(
-                day: Self.dayString(stored.dayStart, timeZone: zone),
-                dayStart: stored.dayStart,
-                solarWh: stored.slots,
-                loadWh: load,
-                gridWh: grid,
-                batteryWh: battery,
-                batterySoc: soc
-            ))
-        }
-        return result
+        return EnergyHistory.flowRows(state.days, timeZone: state.timeZone, from: startDate,
+                                      to: endDate, skippingIncomplete: skippingIncomplete)
     }
 
     /// Oldest stored site-local day lacking any of the four flow series, or `nil` when all are ready.
     func oldestDayMissingFlows(scope: SolarForecastSiteScope) throws -> String? {
         let state = try archive.load(scope)
-        guard let zone = state.timeZone.flatMap(TimeZone.init(identifier:)),
-              let oldest = state.days
-                  .filter({ $0.load == nil || $0.grid == nil || $0.battery == nil || $0.soc == nil })
-                  .min(by: { $0.dayStart < $1.dayStart }) else {
-            return nil
-        }
-        return Self.dayString(oldest.dayStart, timeZone: zone)
+        return EnergyHistory.oldestDayMissingFlows(state.days, timeZone: state.timeZone)
     }
 
     /// Whether a full flow sync has covered `[cycleStartDay, …)` through at least `minimumThrough`.
@@ -233,10 +203,7 @@ extension SolarHistoryStore {
     }
 
     static func dayString(_ date: Date, timeZone: TimeZone) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let components = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", components.year ?? 1970, components.month ?? 1, components.day ?? 1)
+        EnergyHistory.dayString(date, timeZone: timeZone)
     }
 
     private static func date(daysBefore days: Int, now: Date, timeZone: TimeZone) -> Date {
