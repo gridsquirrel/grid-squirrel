@@ -12,7 +12,7 @@ struct RateScheduleEditorView: View {
     let onFinish: () -> Void
 
     @State private var selectedGroup: ScheduleDayGroup
-    @State private var lastSnappedSlot: Int?
+    @State private var feedback = RateBoundaryFeedback()
 
     init(
         state: RatePlanEditorState,
@@ -53,14 +53,8 @@ struct RateScheduleEditorView: View {
     @ViewBuilder
     private var seasonHeader: some View {
         if let season = currentSeason {
-            Text(
-                "\(season.name) · "
-                    + RatePlanTimelineFormatting.seasonMonthLabel(
-                        fromMonth: season.fromMonth,
-                        toMonth: season.toMonth
-                    )
-            )
-            .font(.headline)
+            Text("\(season.name) · \(RateSeasonSummary(season: season).months)")
+                .font(.headline)
         }
     }
 
@@ -128,9 +122,7 @@ struct RateScheduleEditorView: View {
     private var currentSeason: SeasonDraft? { state.season(at: seasonIndex) }
 
     private func moveBoundary(afterIndex index: Int, toSlot slot: Int, group: ScheduleDayGroup) {
-        guard state.apply(.moveBoundary(after: index, slot: slot), season: seasonIndex, group: group) else { return }
-        if lastSnappedSlot != slot {
-            lastSnappedSlot = slot
+        if feedback.movePeriod(in: state, season: seasonIndex, group: group, after: index, slot: slot) {
             triggerLightHaptic()
         }
     }
