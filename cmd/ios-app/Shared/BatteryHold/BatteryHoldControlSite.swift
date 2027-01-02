@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import PWUsageCore
 
 struct BatteryHoldControlSite: AppEntity, Codable, Equatable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Site"
@@ -24,8 +25,9 @@ struct BatteryHoldControlSiteQuery: EntityQuery {
 }
 
 /// Noncredential picker metadata. Only the app writes; no extension networking.
-struct BatteryHoldControlSiteStore {
-    let fileURL: URL
+typealias BatteryHoldControlSiteStore = BatterySaverSiteFile
+
+extension BatterySaverSiteFile {
     static func shared() -> Self? {
         guard let group = Bundle.main.object(forInfoDictionaryKey: "PWUSAGE_APP_GROUP") as? String,
               let directory = FileManager.default.containerURL(
@@ -34,24 +36,9 @@ struct BatteryHoldControlSiteStore {
     }
     static func authorizedSites() -> [BatteryHoldControlSite] {
         guard let access = OfflineAccessFile.shared?.read() else { return [] }
-        return shared()?.load().filter { access.permits($0.id, at: Date()) } ?? []
-    }
-
-    func load() -> [BatteryHoldControlSite] {
-        guard let data = try? Data(contentsOf: fileURL),
-              let sites = try? JSONDecoder().decode([BatteryHoldControlSite].self, from: data) else { return [] }
-        return sites
-    }
-    func save(_ sites: [BatteryHoldControlSite]) {
-        do {
-            try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(),
-                                                    withIntermediateDirectories: true)
-            try JSONEncoder().encode(sites).write(
-                to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        } catch { clear() }
-    }
-    func clear() {
-        try? Data("[]".utf8).write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        try? FileManager.default.removeItem(at: fileURL)
+        return shared()?.load().compactMap { site in
+            guard access.permits(site.id, at: Date()) else { return nil }
+            return BatteryHoldControlSite(id: site.id, name: site.name)
+        } ?? []
     }
 }

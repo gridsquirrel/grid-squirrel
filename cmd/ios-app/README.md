@@ -393,7 +393,7 @@ The tariff sheet reads saved seasons, periods, rates, and current activity with 
 
 ## Battery hold sheet
 
-`PWUsagePresentation/BatteryHold` owns the command lifecycle, reserve reads and sheet decisions. The dashboard supplies the active session and the API clients.
+`PWUsagePresentation/BatteryHold` owns the command lifecycle, reserve reads, pending navigation and sheet decisions. The sheet derives setup or active controls and reserve rows from one status snapshot per update. The dashboard supplies the active session and the API clients.
 
 `PWUsageBatterySaver` owns status, freshness and command recovery rules.
 `PWUsagePresentation/BatteryHold/BatteryHoldModel.swift` drives polling, reserve previews and

@@ -10,6 +10,10 @@ command confirmations and recovery after interruptions.
 
 Restore carries the ID confirmed by the user as `expectedHoldId` so a replacement hold stays active.
 
+The portable target also owns the Battery Saver link format and the Control Center picker file
+(`id` and `name` only). The app and widget supply the registered scheme, app group location and
+access checks. Only the app writes the picker file.
+
 **App side**
 
 - [Battery Saver presentation](../../PWUsagePresentation/BatteryHold/) maps request failures and owns

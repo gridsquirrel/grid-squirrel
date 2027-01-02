@@ -5,6 +5,7 @@ struct BatteryHoldSetupPreview {
     let charge: BatteryHoldCharge
     let target: Int
     let reserveChoice: Int?
+    var showsDischargeWarning: Bool { target == 80 && charge.percent > 80 }
     var showsChoice: Bool { reserveChoice != nil }
 
     init?(charge: BatteryHoldCharge, requiresChoice: Bool, selection: Int) {

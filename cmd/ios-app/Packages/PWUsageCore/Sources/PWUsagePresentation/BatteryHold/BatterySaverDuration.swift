@@ -5,6 +5,9 @@ enum BatterySaverDuration: Hashable {
     case automatic
     case timer(Int)
 
+    static let quickHours = [2, 4, 6, 8]
+    static let timerHours = 1 ... 24
+
     var title: String {
         switch self {
         case .automatic: "Until job ends"
