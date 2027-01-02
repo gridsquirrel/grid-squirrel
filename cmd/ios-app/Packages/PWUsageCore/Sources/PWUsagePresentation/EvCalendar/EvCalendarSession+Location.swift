@@ -49,7 +49,7 @@ extension EvCalendarSession {
     /// Another device can move this home. Persist the same validation requirement
     /// whether we saved the location here or received stale household estimates.
     func requireFreshDistances() {
-        awaitingLocationForecast = true
+        locationState.restore(pending: true)
         if let scope { markLocationPending(for: scope) }
     }
 
@@ -62,31 +62,6 @@ extension EvCalendarSession {
         }
     }
 
-    /// Only a current forecast request can finish a move. A mutation response may
-    /// predate it, and a failed calendar sync can return the previous cached plan.
-    func validateRequestedForecast(_ forecast: EvCalendarForecast, siteID: String) throws {
-        guard forecast.siteId == siteID else { throw PWUsageAPIError.invalidResponse }
-        guard awaitingLocationForecast else { return }
-        // A viewer's feed error can coexist with a valid partial plan. Only the
-        // server can check distances belonging to other members of this home.
-        let parsed = forecast.subscriptions.contains { $0.lastParsedAt != nil }
-        let usable: Bool = switch forecast.syncStatus {
-        case nil, "ok", "not_modified", "no_cars": true
-        case "sync_failed", "no_home_location": false
-        // A failed personal feed cannot vouch for other members’ trips. The
-        // server can still explicitly confirm their routes are current.
-        case "fetch_failed", "http_error", "network", "timeout", "not_calendar", "too_large",
-             "too_many_redirects", "invalid_url", "not_https", "credentials_in_url", "blocked_address":
-            forecast.hasStaleTripEstimates == false
-        default: parsed && forecast.hasStaleTripEstimates == false
-        }
-        if forecast.hasCalendars, forecast.hasStaleTripEstimates == true || !usable {
-            throw URLError(.cannotLoadFromNetwork)
-        }
-        locationRevision += 1
-        awaitingLocationForecast = false
-    }
-
     /// The server can commit a change before or after the move's forecast read.
     /// Once the location changes, only a new read can account for both writes.
     func applyMutationForecast(
@@ -95,7 +70,7 @@ extension EvCalendarSession {
     ) async {
         guard isCurrent(siteID: forecast.siteId, generation: generation) else { return }
         guard await waitForLocationSync(), generation == siteGeneration else { return }
-        if revision == locationRevision, !awaitingLocationForecast {
+        if locationState.acceptsMutation(startedAt: revision) {
             if trips != nil || forecast.hasStaleTripEstimates == true {
                 // An earlier read cannot supersede the edited trips or verify the new location.
                 self.forecast.cancel()

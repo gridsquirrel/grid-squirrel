@@ -34,6 +34,10 @@ saved choices or reconcile a live forecast. The app adapts the system notificati
 The native calendar session coordinates these parts. A calendar sync includes both the forecast and its trips.
 A failed session check keeps offline readings while cancelling network work. A changed location hides
 old distances until a fresh forecast validates them. Sign-out clears the in-memory plan and reminders.
+`EvLocationState` validates distances, retires edits started before a move and tracks when
+the trip reload finishes. The session owns the sync task and persists the pending marker.
+Native session tests cover overlapping saves, interrupted refreshes, stale mutations and reopening
+a saved plan. Simulator tests cover dashboard saves, authentication changes and editor wiring.
 Only a live forecast may drive a detected-charge prompt or schedule a reminder.
 
 `EvTripCache` shares the verified list across screens. The editor keeps a working list and publishes

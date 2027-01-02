@@ -17,9 +17,10 @@ final class EvCalendarSession<Reminders: EvCalendarReminders> {
 
     var editsInFlight = 0
     var isUpdatingTrips: Bool { editsInFlight > 0 }
-    var awaitingLocationForecast = false
-    var locationRevision = 0
-    var locationSyncRevision = 0
+    let locationState = EvLocationState()
+    var awaitingLocationForecast: Bool { locationState.pending }
+    var locationRevision: Int { locationState.revision }
+    var locationSyncRevision: Int { locationState.syncRevision }
     @ObservationIgnored var locationSync: Task<Void, Never>?
     @ObservationIgnored private(set) var reloads = EvCalendarReloads()
 
@@ -58,7 +59,7 @@ final class EvCalendarSession<Reminders: EvCalendarReminders> {
             forecast.cancel()
             tripCache.suspend()
         } else {
-            awaitingLocationForecast = false
+            locationState.restore(pending: false)
             forecast.reset(supported: api != nil)
         }
         selectedSiteID = siteID
@@ -70,7 +71,7 @@ final class EvCalendarSession<Reminders: EvCalendarReminders> {
     }
 
     func signOut() {
-        awaitingLocationForecast = false
+        locationState.restore(pending: false)
         restorePlan(loadSaved: false)
         reminders.signOut()
     }
