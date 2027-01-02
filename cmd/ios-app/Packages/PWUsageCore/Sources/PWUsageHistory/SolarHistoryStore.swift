@@ -161,21 +161,12 @@ actor SolarHistoryStore {
     /// The recent window layout detection and the day strip read: the days the store held before
     /// it kept the whole history. `allSamples` reads everything.
     func samples(scope: SolarForecastSiteScope, now: Date = .now) throws -> [(timestamp: Date, solarWh: Double)] {
-        try Self.samples(of: windowedDays(archive.load(scope), now: now))
+        try EnergyHistory.samples(of: windowedDays(archive.load(scope), now: now))
     }
 
     /// Every stored day, for work that looks across years.
     func allSamples(scope: SolarForecastSiteScope) throws -> [(timestamp: Date, solarWh: Double)] {
-        try Self.samples(of: archive.load(scope).days)
-    }
-
-    private static func samples(of days: [StoredDay]) -> [(timestamp: Date, solarWh: Double)] {
-        days.flatMap { day in
-            day.slots.enumerated().compactMap { index, value in
-                guard let value, value.isFinite, value >= 0 else { return nil }
-                return (timestamp: day.dayStart.addingTimeInterval(Double(index * 300)), solarWh: Double(value))
-            }
-        }
+        try EnergyHistory.samples(of: archive.load(scope).days)
     }
 
     private func windowedDays(_ state: Persisted, now: Date) -> [StoredDay] {
@@ -187,21 +178,13 @@ actor SolarHistoryStore {
     /// Site-local days holding any reading in the recent window, oldest first.
     func storedDays(scope: SolarForecastSiteScope, now: Date = .now) throws -> [String] {
         let state = try archive.load(scope)
-        return Self.readingDays(windowedDays(state, now: now), timeZone: state.timeZone)
+        return EnergyHistory.readingDays(windowedDays(state, now: now), timeZone: state.timeZone)
     }
 
     /// Site-local days holding any reading, across the whole history, oldest first.
     func allStoredDays(scope: SolarForecastSiteScope) throws -> [String] {
         let state = try archive.load(scope)
-        return Self.readingDays(state.days, timeZone: state.timeZone)
-    }
-
-    private static func readingDays(_ days: [StoredDay], timeZone identifier: String?) -> [String] {
-        guard let zone = identifier.flatMap(TimeZone.init(identifier:)) else { return [] }
-        return days
-            .filter { $0.slots.contains { $0.map { $0.isFinite && $0 >= 0 } ?? false } }
-            .map { dayString($0.dayStart, timeZone: zone) }
-            .sorted()
+        return EnergyHistory.readingDays(state.days, timeZone: state.timeZone)
     }
 
     func lastDay(scope: SolarForecastSiteScope) throws -> String? {
@@ -228,37 +211,9 @@ actor SolarHistoryStore {
 
     func hourlyActuals(scope: SolarForecastSiteScope, now: Date = .now) throws -> [MobileSolarActualsHour] {
         let state = try archive.load(scope)
-        guard let identifier = state.timeZone, let zone = TimeZone(identifier: identifier) else { return [] }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = zone
-        let today = calendar.startOfDay(for: now)
-        guard let start = calendar.date(byAdding: .day, value: -Self.actualsDays, to: today) else { return [] }
-        var slotsByTime: [Date: [Float?]] = [:]
-        // Only the recent days can hold a slot in range; the rest of a long history is skipped.
-        for day in state.days where day.dayStart >= start.addingTimeInterval(-86_400) {
-            for (index, value) in day.slots.enumerated() {
-                let timestamp = day.dayStart.addingTimeInterval(Double(index * 300))
-                slotsByTime[timestamp, default: []].append(value)
-            }
-        }
-        var buckets: [Date: (values: [Date: Double], invalid: Bool)] = [:]
-        for (timestamp, candidates) in slotsByTime where timestamp >= start && timestamp <= now {
-            let hour = Date(timeIntervalSince1970: floor(timestamp.timeIntervalSince1970 / 3600) * 3600)
-            var bucket = buckets[hour] ?? ([:], false)
-            guard timestamp.timeIntervalSince1970.truncatingRemainder(dividingBy: 300) == 0,
-                  candidates.count == 1, let value = candidates[0], value.isFinite, value >= 0 else {
-                bucket.invalid = true
-                buckets[hour] = bucket
-                continue
-            }
-            bucket.values[timestamp] = Double(value)
-            buckets[hour] = bucket
-        }
-        return buckets.keys.sorted().map { hour in
-            let bucket = buckets[hour] ?? ([:], true)
-            let energy = bucket.values.values.reduce(0, +)
-            return MobileSolarActualsHour(hourStart: hour, energyWh: (energy * 10).rounded() / 10,
-                                          complete: !bucket.invalid && bucket.values.count == 12)
+        return EnergyHistory.hourlyActuals(state.days, timeZone: state.timeZone, now: now,
+                                           daysBack: Self.actualsDays).map {
+            MobileSolarActualsHour(hourStart: $0.hourStart, energyWh: $0.energyWh, complete: $0.complete)
         }
     }
 

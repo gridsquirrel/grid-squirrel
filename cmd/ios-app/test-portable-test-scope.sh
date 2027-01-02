@@ -40,10 +40,10 @@ check layout false full "$core/Tests/PWUsageSolarLayoutTests/Fixture.swift" .swi
 check forecast,shift,day false debug "$core/Sources/PWUsageSolarForecast/Calc.swift" "$core/Sources/NewDomain/A.swift"
 check forecast,shift,day true debug "$core/Sources/PWUsageSolarForecast/"$'a b\nc.swift'
 check none false debug "$core/Sources/PWUsageSolarForecastExtra/Calc.swift"
-check billing,savings,day true debug "$core/Sources/PWUsageBilling/BillingCycle.swift"
+check billing,savings,day,history true debug "$core/Sources/PWUsageBilling/BillingCycle.swift"
 check billing true debug "$core/Tests/PWUsageBillingTests/BillPricingTests.swift"
-check forecast,billing,savings,day true debug "$core/Sources/PWUsageBilling/BillingCycle.swift" "$core/Tests/PWUsageSolarForecastTests/X.swift"
-check billing,savings,day false debug "$core/Sources/PWUsageBilling/BillPricing.swift" "$core/Sources/PWUsageCore/BillPricing/BillPricing+Timeline.swift"
+check forecast,billing,savings,day,history true debug "$core/Sources/PWUsageBilling/BillingCycle.swift" "$core/Tests/PWUsageSolarForecastTests/X.swift"
+check billing,savings,day,history false debug "$core/Sources/PWUsageBilling/BillPricing.swift" "$core/Sources/PWUsageCore/BillPricing/BillPricing+Timeline.swift"
 check savings true debug "$core/Sources/PWUsageSavings/SavingsCalculator.swift"
 check savings true debug "$core/Tests/PWUsageSavingsTests/Fixtures/savings-wasm.json"
 check savings false debug "$core/Tests/SavingsTestSupport/SavingsTestFixtures.swift"
@@ -59,3 +59,6 @@ check none false full "$core/Sources/PWUsageCore/SolarLayout/Model.swift"
 check none false full cmd/ios-app/run-core-tests.sh
 check none false debug cmd/ios-app/PWUsage/App.swift
 check savings false full "$core/Sources/PWUsageSavings/File.swift" "$core/Sources/PWUsageCore/SolarHealth/SolarHealthCache.swift"
+check history true debug "$core/Sources/PWUsageHistoryProcessing/EnergyHistory.swift"
+check history true debug "$core/Tests/PWUsageHistoryProcessingTests/EnergyHistoryTests.swift"
+check history false debug "$core/Sources/PWUsageHistoryProcessing/EnergyHistory.swift" "$core/Sources/PWUsageHistory/SolarHistoryStore.swift"

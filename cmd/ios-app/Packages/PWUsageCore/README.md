@@ -23,7 +23,8 @@ Source changes also run downstream tests. Test and fixture changes run their own
 | [Calendar](Sources/PWUsageCalendar/README.md) | All |
 | [Layout](Sources/PWUsageSolarLayout/README.md) | Health, Forecast, Smart Shift, Day Chart |
 | [Forecast](Sources/PWUsageSolarForecast/README.md) | Smart Shift, Day Chart |
-| [Billing](Sources/PWUsageBilling/README.md) | Savings, Day Chart |
+| [Billing](Sources/PWUsageBilling/README.md) | Savings, Day Chart, History Processing |
+| [History Processing](Sources/PWUsageHistoryProcessing/README.md) | None |
 | [Smart Shift](Sources/PWUsageSmartShift/README.md) | Day Chart |
 | [Health](Sources/PWUsageSolarHealth/README.md), [Savings](Sources/PWUsageSavings/README.md), [Day Chart](Sources/PWUsageDayChart/README.md) | None |
 
@@ -34,7 +35,7 @@ shared Apple test support, package settings and unknown paths retain both Mac jo
 when changing dependencies. Main and manual runs exercise all suites on Linux and macOS.
 
 Run `PWUSAGE_SOLAR_SLOW_PARITY=1 swift test -c release` here on Linux. Set
-`PWUSAGE_PORTABLE_SCOPE` to a comma-separated subset of `layout,health,forecast,billing,savings,shift,day,battery` for a narrower run.
+`PWUSAGE_PORTABLE_SCOPE` to a comma-separated subset of `layout,health,forecast,billing,savings,shift,day,battery,history` for a narrower run.
 
 ## Energy history on macOS
 

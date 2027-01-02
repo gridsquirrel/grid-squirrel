@@ -1,29 +1,7 @@
 import Foundation
+import PWUsageCore
 
-struct SolarHistoryStoredDay: Codable, Equatable {
-    let dayStart: Date
-    var slots: [Float?]
-    var load: [Float?]?
-    var grid: [Float?]?
-    var battery: [Float?]?
-    var soc: [Float?]?
-
-    init(
-        dayStart: Date,
-        slots: [Float?],
-        load: [Float?]? = nil,
-        grid: [Float?]? = nil,
-        battery: [Float?]? = nil,
-        soc: [Float?]? = nil
-    ) {
-        self.dayStart = dayStart
-        self.slots = slots
-        self.load = load
-        self.grid = grid
-        self.battery = battery
-        self.soc = soc
-    }
-}
+typealias SolarHistoryStoredDay = EnergyHistoryDay
 
 /// The site's sync state in `<hash>.json`. Days live in one file per year (`SolarHistoryYearFile`); a
 /// store written before that still carries them here, is read as is, and moves on its next save.

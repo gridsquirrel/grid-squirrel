@@ -5,6 +5,7 @@ all=false
 core_mode=debug
 has_paths=false
 billing=false
+history=false
 savings=false
 layout=false
 health=false
@@ -32,8 +33,11 @@ while IFS= read -r -d '' path; do
             portable_only=false ;;
         "$core"/Sources/PWUsageBilling/*)
             billing=true
+            history=true
             savings=true
             day=true ;;
+        "$core"/Sources/PWUsageHistoryProcessing/*|"$core"/Tests/PWUsageHistoryProcessingTests/*)
+            history=true ;;
         "$core"/Tests/PWUsageBillingTests/*)
             billing=true ;;
         "$core"/Sources/PWUsageSolarLayout/*)
@@ -82,6 +86,7 @@ if $savings; then suites+=(savings); fi
 if $shift; then suites+=(shift); fi
 if $day; then suites+=(day); fi
 if $battery; then suites+=(battery); fi
+if $history; then suites+=(history); fi
 if $all; then
     scope=all
 elif ((${#suites[@]} == 0)); then
