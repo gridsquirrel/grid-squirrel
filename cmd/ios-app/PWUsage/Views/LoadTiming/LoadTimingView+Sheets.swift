@@ -40,7 +40,7 @@ extension LoadTimingView {
 
     private func finishBatteryEdit() {
         let siteID = site.id
-        _ = lifecycle.finishEdit {
+        lifecycle.finishEdit {
             await evCalendar.refreshForecast(afterJobEditsIn: profileStore, siteID: siteID)
         }
     }

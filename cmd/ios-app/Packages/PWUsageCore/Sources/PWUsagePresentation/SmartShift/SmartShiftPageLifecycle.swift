@@ -38,11 +38,12 @@ final class SmartShiftPageLifecycle<Editor: EvTripEditor> {
         edit = .init(baseline: ready, answer: answer)
     }
 
+    @discardableResult
     func finishEdit(after refresh: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
         let id = edit?.id
         return Task {
             await refresh()
-            if edit?.id == id { edit?.refreshed = true }
+            if !Task.isCancelled, edit?.id == id { edit?.refreshed = true }
         }
     }
 

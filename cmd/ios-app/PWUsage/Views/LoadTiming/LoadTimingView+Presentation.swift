@@ -25,6 +25,9 @@ extension LoadTimingView {
         let display = timeline.resolvePage(context, history: lifecycle.history, request: request, content: content,
                                            simulation: simulation)
         let answers = pass?.menuAnswers(displaying: display.answer)
+        // Observe the timer here so expiry recomputes the pass, even when no scroll view is visible.
+        let due = display.route == .page && display.answer != nil ? pass.flatMap(nextPageRefresh) : nil
+        let refresh = lifecycle.refreshKey(due)
         // Keep the request alive across the loading → page transition.
         return ZStack {
             switch display.route {
@@ -36,6 +39,9 @@ extension LoadTimingView {
             case .page: if let pass, let answer = display.answer { page(pass, answer: answer, ready: display.timeline) }
             case .noResponse: noResponsePage
             }
+        }
+        .task(id: refresh) {
+            await lifecycle.redraw(at: refresh.dueAt, now: .now)
         }
         .task(id: TimelineTask(active: isSelected, retry: lifecycle.timelineRetry, request: request)) {
             guard isSelected else {
@@ -140,5 +146,12 @@ extension LoadTimingView {
             automatic: solar.usesAutomaticForecast, layout: solar.layoutStatus, intervals: solar.intervals,
             context: solar.loadPlanningContext ?? solar.householdPattern)
         return planning.plan(selected: selectedProfile, jobs: profileStore.profiles)
+    }
+
+    private func nextPageRefresh(_ pass: SmartShiftPass) -> Date? {
+        SmartShiftRefreshTimes.next(
+            comparison: pass.priced.plan == nil ? pass.priced.evaluation?.result.comparison : nil,
+            plan: pass.priced.plan, planExpiry: evCalendar.forecast.state.nextPlanExpiry(now: pass.now),
+            now: pass.now)
     }
 }

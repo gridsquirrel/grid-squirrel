@@ -11,11 +11,7 @@ extension LoadTimingView {
 
     private func jobPage(_ pass: SmartShiftPass, answer: SmartShiftAnswer, reader: ScrollViewProxy,
                          ready: EvTimelineModel.Ready?) -> some View {
-        let refresh = SmartShiftRefreshTimes.next(
-            comparison: pass.priced.plan == nil ? pass.priced.evaluation?.result.comparison : nil,
-            plan: pass.priced.plan, planExpiry: evCalendar.forecast.state.nextPlanExpiry(now: pass.now),
-            now: pass.now)
-        return Group {
+        Group {
             if pass.job.kind == .car {
                 timelinePage(pass, answer: answer, reader: reader, ready: ready)
             } else {
@@ -40,10 +36,6 @@ extension LoadTimingView {
                     TripUndoBanner(model: ready.editor)
                 }
             }
-        }
-        // The counter is part of the id, so a scheduled refresh re-runs the pass and re-arms the task.
-        .task(id: lifecycle.refreshKey(refresh)) {
-            await lifecycle.redraw(at: refresh, now: .now)
         }
     }
 
