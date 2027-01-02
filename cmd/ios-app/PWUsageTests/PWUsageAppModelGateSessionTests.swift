@@ -210,22 +210,6 @@ extension PWUsageAppModelTests {
         #expect(model.screenState == .signedIn)
     }
 
-    @Test("A reconnect that fails after the gate moved leaves the new screen without a stale message")
-    func reconnectFailureMessageStaysOffARoutedScreen() async throws {
-        let accounts = AccountsAPIGateFake([Self.accountsOn(.ready)])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let model = try makeSessionModel(api: api, accounts: accounts)
-        await model.bootstrap()
-        #expect(model.screenState == .signedIn)
-        accounts.ticketError = AccountsAPIError.rejected(statusCode: 401)
-        accounts.statuses = [Self.accountsOn(Self.signInGate)]
-
-        await model.reconnectTesla()
-
-        #expect(model.screenState == .accountGate(Self.signInGate))
-        #expect(model.signInMessage == nil)
-    }
-
     @Test("A Tesla connect into an account with no sites lands on the no-sites screen")
     func connectWithNoSitesLandsOnNoSites() async throws {
         let accounts = AccountsAPIGateFake([Self.accountsOn(.connectTesla)])

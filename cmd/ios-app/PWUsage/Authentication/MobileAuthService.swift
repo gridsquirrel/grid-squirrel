@@ -29,22 +29,7 @@ final class MobileAuthService: NSObject, ObservableObject, ASWebAuthenticationPr
         let state: String
     }
 
-    enum AuthError: Error, Equatable {
-        case alreadyInProgress
-        case invalidCallback
-        case stateMismatch
-        case noSites
-        case serverRejectedLogin
-        case cancelled
-        case webAuthenticationFailed
-        case sessionCouldNotStart
-        case forecastCleanupFailed
-        /// The ticket or the account's session is no longer usable; try again.
-        case connectUnavailable
-        case connectRefused(ConnectRefusal)
-        /// A plain Tesla sign-in reached an account that signs in with its email or a passkey.
-        case accountSignInRequired
-    }
+    typealias AuthError = TeslaLoginError
 
     typealias SessionCompletion = @MainActor (URL?, Error?) -> Void
     typealias SessionFactory = @MainActor (URL, String, @escaping SessionCompletion) -> any MobileAuthWebSession

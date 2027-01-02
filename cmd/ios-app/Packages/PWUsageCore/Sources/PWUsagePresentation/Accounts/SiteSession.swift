@@ -1,11 +1,16 @@
 import PWUsageCore
 
+@MainActor
+protocol SiteInstallSession: AccountGateSession {
+    var siteRequestCount: Int { get set }
+    var siteInstallGeneration: Int { get }
+    func claimSiteInstall() -> Int
+}
+
 /// Site loads and foreground checks share one publication generation. The app
 /// owns installation, credential storage and dashboard effects.
 @MainActor
-protocol SiteSession: AccountGateSession, Sendable {
-    var siteRequestCount: Int { get set }
-    var siteInstallGeneration: Int { get }
+protocol SiteSession: SiteInstallSession, Sendable {
     var revokedHomeGeneration: Int? { get }
     var awaitingDeletionCheck: Bool { get set }
     var sessionVerified: Bool { get }
@@ -13,7 +18,6 @@ protocol SiteSession: AccountGateSession, Sendable {
     var hasDashboard: Bool { get }
     var requiredUpdate: AppUpdateRequirement? { get set }
 
-    func claimSiteInstall() -> Int
     func fetchSessionSites() async throws -> [MobileSite]
     func installAuthorizedSites(_ sites: [MobileSite], generation: Int, gateRead: AccountGateRead?) async
     func refreshAfterUpdate() async

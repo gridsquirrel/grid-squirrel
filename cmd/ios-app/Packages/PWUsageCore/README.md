@@ -61,7 +61,9 @@ polling, opt-in and notices. Both use shared API fixtures. The app suite checks 
 task identifiers in the built app and integration with the active account.
 
 [Account tests](Tests/PWUsageCoreTests/Presentation/Accounts/) exercise sign-in and settings with
-injected clients. The app tests cover preference storage, HTTP requests and SwiftUI layout.
+injected clients. TeslaConnectionSession coordinates ticket selection, gate refreshes and
+reconnect recovery. The app owns the web authentication sheet, cookie exchange and dashboard
+effects. App tests cover these integrations, preference storage, HTTP requests and SwiftUI layout.
 
 [EV Calendar presentation](Sources/PWUsagePresentation/EvCalendar/) includes the observable link
 checker. Its feed reader is injected, so [native tests](Tests/PWUsageCoreTests/Presentation/EvCalendar/)

@@ -137,39 +137,6 @@ extension PWUsageAppModelTests {
         #expect(model.allowsTeslaSignIn)
     }
 
-    @Test("Reconnect waits for a known sign-in mode and preserves the dashboard on failure")
-    func reconnectUnknownMode() async throws {
-        let accounts = AccountsAPIGateFake([nil])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let session = AppAuthWebSession()
-        let model = try makeOrderModel(api: api, accounts: accounts, session: session)
-        await model.bootstrap()
-        accounts.statusError = PWUsageAPIError.invalidResponse
-        let attempt = Task { await model.reconnectTesla() }
-        try await waitUntil { session.completion != nil || model.signInMessage != nil }
-        session.completion?(nil, ASWebAuthenticationSessionError(.canceledLogin))
-        await attempt.value
-        #expect(session.loginURL == nil)
-        #expect(model.signInMessage != nil)
-        #expect(model.screenState == .signedIn)
-        #expect(model.selectedSiteID == "site-1")
-    }
-
-    @Test("Reconnect checks the mode before choosing a ticket or legacy login", arguments: [true, false])
-    func recoverReconnectMode(enabled: Bool) async throws {
-        let accounts = AccountsAPIGateFake([nil, AuthStatus(gate: .ready, accountsSignIn: enabled)])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let session = AppAuthWebSession()
-        let model = try makeOrderModel(api: api, accounts: accounts, session: session)
-        await model.bootstrap()
-        let attempt = Task { await model.reconnectTesla() }
-        try await waitUntil { session.completion != nil }
-        session.completion?(nil, ASWebAuthenticationSessionError(.canceledLogin))
-        await attempt.value
-        #expect(accounts.statusReads == 2)
-        #expect(session.loginURL?.query?.contains("connect_ticket") == enabled)
-    }
-
     @Test("A Tesla sign-in refused for an email account re-reads the gate and explains why")
     func teslaSignInRefusedForEmailAccountReadsTheGate() async throws {
         // The server enabled accounts after explicitly offering Tesla sign-in.
@@ -191,7 +158,7 @@ extension PWUsageAppModelTests {
 
         #expect(accounts.statusReads > readsBefore)
         #expect(model.accountsSignIn)
-        #expect(model.signInMessage == PWUsageAppModel.signInMessage(for: .accountSignInRequired))
+        #expect(model.signInMessage == TeslaLoginError.accountSignInRequired.signInMessage)
     }
 
     @Test("A connect callback with no Powerwall access shows the sign-in copy")
@@ -208,44 +175,7 @@ extension PWUsageAppModelTests {
         session.completion?(URL(string: "pwusage://auth/callback?error=no_sites&state=\(state)"), nil)
         await connect.value
 
-        #expect(model.signInMessage == PWUsageAppModel.signInMessage(for: .noSites))
-    }
-
-    @Test("connect_unavailable re-reads the gate so a stale session reaches sign-in")
-    func connectUnavailableRefreshesTheGate() async throws {
-        let accounts = AccountsAPIGateFake([Self.accountsOn(.connectTesla)])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let session = AppAuthWebSession()
-        let model = try makeOrderModel(api: api, accounts: accounts, session: session)
-        await model.bootstrap()
-        accounts.statuses = [Self.accountsOn(.signIn(passkeysAvailable: false))]
-
-        let connect = Task { await model.connectTesla() }
-        try await waitUntil { session.completion != nil }
-        let state = try Self.loginState(session)
-        session.completion?(URL(string: "pwusage://auth/callback?error=connect_unavailable&state=\(state)"), nil)
-        await connect.value
-
-        #expect(model.screenState == .accountGate(.signIn(passkeysAvailable: false)))
-    }
-
-    @Test("A connect that succeeds but whose status read fails says so")
-    func connectWithUnreadableStatusShowsAMessage() async throws {
-        let accounts = AccountsAPIGateFake([Self.accountsOn(.connectTesla)])
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let session = AppAuthWebSession()
-        let model = try makeOrderModel(api: api, accounts: accounts, session: session)
-        await model.bootstrap()
-
-        let connect = Task { await model.connectTesla() }
-        try await waitUntil { session.completion != nil }
-        let state = try Self.loginState(session)
-        accounts.statusError = PWUsageAPIError.invalidResponse
-        session.completion?(try MobileAuthServiceTests.callbackURL(code: "opaque", state: state), nil)
-        await connect.value
-
-        #expect(model.signInMessage == "Something went wrong. Try again.")
-        #expect(!model.isSigningIn)
+        #expect(model.signInMessage == TeslaLoginError.noSites.signInMessage)
     }
 
     @Test("Bootstrap reads the gate and the sites at the same time")
@@ -290,35 +220,6 @@ extension PWUsageAppModelTests {
         await model.refreshGate()
 
         #expect(model.screenState == .accountGate(.connectTesla))
-        #expect(model.signInMessage == nil)
-    }
-
-    @Test("A connect failure on the connect screen still shows its message")
-    func connectFailureMessageStillShows() async throws {
-        let accounts = AccountsAPIGateFake([Self.accountsOn(.connectTesla)])
-        accounts.ticketError = AccountsAPIError.rejected(statusCode: 500)
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let model = try makeOrderModel(api: api, accounts: accounts)
-        await model.bootstrap()
-
-        await model.connectTesla()
-
-        #expect(model.screenState == .accountGate(.connectTesla))
-        #expect(model.signInMessage == "Could not connect Tesla. Try again.")
-    }
-
-    @Test("A connect failure that re-routes to sign-in leaves no message behind")
-    func rerouteAfterConnectFailureLeavesNoMessage() async throws {
-        let accounts = AccountsAPIGateFake([Self.accountsOn(.connectTesla)])
-        accounts.ticketError = AccountsAPIError.rejected(statusCode: 401)
-        let api = ApplicationAPISpy(sites: [Self.site("site-1")])
-        let model = try makeOrderModel(api: api, accounts: accounts)
-        await model.bootstrap()
-        accounts.statuses = [Self.accountsOn(.signIn(passkeysAvailable: false))]
-
-        await model.connectTesla()
-
-        #expect(model.screenState == .accountGate(.signIn(passkeysAvailable: false)))
         #expect(model.signInMessage == nil)
     }
 }
