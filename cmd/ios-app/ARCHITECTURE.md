@@ -23,7 +23,8 @@
 - [Accounts presentation](Packages/PWUsageCore/Sources/PWUsagePresentation/Accounts/) — email and code
   entry, passkey offers, account actions, screen copy and sign-in eligibility. SiteSession sequences
   launch, update retries and foreground access checks. HomeMembershipSession verifies the selected
-  dashboard and schedules retries. The app installs homes and handles revocation. Native tests use fake
+  dashboard and schedules retries. TeslaConnectionSession selects the login mode and sequences
+  gate refreshes and dashboard recovery. The app installs homes and handles revocation. Native tests use fake
   account clients and passkey authorizers. Cookie handling and HTTP requests stay in the app.
 - `Views/Auth/` — Accounts-on sign-in screens: `SignInView`/`AccountSignInView` (email, code, passkey),
   `ConfirmEmailView`, `ConnectTeslaView`, `PasskeyOfferView`, with `SignInPresentation` for copy and state.

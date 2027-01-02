@@ -37,16 +37,24 @@ struct TeslaConnectionSessionTests {
         }
 
         func invalidateSession(message _: String?, refreshStatus _: Bool) async {
+            siteInstallGeneration += 1
             effects.append("invalidate")
             screenState = .signedOut
             gateSession.invalidatePendingReads()
         }
 
         func restoreGateSession() { effects.append("restore") }
-        func prepareForGate(_: AuthGate) { effects.append("prepare") }
+        func prepareForGate(_: AuthGate) {
+            siteInstallGeneration += 1
+            effects.append("prepare")
+        }
         func reloadSitesAfterSignIn() async { effects.append("reload") }
         func presentDemoSheet() { effects.append("demo") }
-        func legacySignIn() async throws { effects.append("legacy") }
+        func legacySignIn() async throws {
+            // Replacing the signed-in home retires the outer reconnect.
+            siteInstallGeneration += 1
+            effects.append("legacy")
+        }
         func presentTeslaLogin(ticket: String) async throws {
             effects.append(ticket)
             if supersedeAt == "login" { siteInstallGeneration += 1 }
@@ -59,6 +67,19 @@ struct TeslaConnectionSessionTests {
         }
 
         func confirmTeslaRecovery() async { effects.append("confirm") }
+    }
+
+    @Test(arguments: [AuthGate.connectTesla, .signIn(passkeysAvailable: false)])
+    func gateDiscoveredDuringReconnectRetiresLogin(_ gate: AuthGate) async {
+        let model = Session(nil)
+        model.accounts.statuses = [Self.on(gate)]
+        await model.reconnectTesla()
+        #expect(model.screenState == .accountGate(gate))
+        #expect(model.accounts.ticketRequests == 0)
+        #expect(model.effects == (gate == .connectTesla ? ["prepare"] : ["invalidate", "prepare"]))
+        #expect(model.signInMessage == nil)
+        #expect(!model.isSigningIn)
+        #expect(model.siteRequestCount == 0)
     }
 
     @Test func reconnectUnknownMode() async {
@@ -79,7 +100,7 @@ struct TeslaConnectionSessionTests {
         await model.reconnectTesla()
         #expect(model.accounts.statusReads == 1)
         #expect(model.accounts.ticketRequests == (enabled ? 1 : 0))
-        #expect(model.effects == [enabled ? "tkt-1" : "legacy", "history", "reload", "confirm"])
+        #expect(model.effects == (enabled ? ["tkt-1", "history", "reload", "confirm"] : ["legacy"]))
         #expect(!model.isSigningIn)
         #expect(model.siteRequestCount == 0)
     }
