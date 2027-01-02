@@ -1,9 +1,9 @@
 import Foundation
 import PWUsageCore
 
-extension DashboardCoordinator {
+extension DashboardSummarySession {
     func startTodayTaskIfNeeded(
-        trigger: RefreshTrigger, revalidatingHistory: Bool,
+        trigger: DashboardRefreshTrigger, revalidatingHistory: Bool,
         since start: DashboardRefreshScheduler.Checkpoint
     ) {
         guard scheduler.needsToday(since: start, forceImport: trigger == .userGesture,
@@ -41,14 +41,14 @@ extension DashboardCoordinator {
         } catch {
             // This task's own cancellation is not a failure, whatever error the
             // transport surfaced. A cancellation the app did not cause is real.
-            guard !isAbandonedRequest() else { return }
+            guard !Task.isCancelled else { return }
             guard generation == siteGeneration else { return }
             recordAttempt(.today)
             handle(error, generation: generation, endpoint: .today)
         }
     }
 
-    private func canPublishToday(generation: Int) -> Bool {
+    func canPublishToday(generation: Int) -> Bool {
         generation == siteGeneration && canRequestAccountData && !Task.isCancelled
     }
 
@@ -94,29 +94,7 @@ extension DashboardCoordinator {
         today.freshReadingWait = nil
         teslaConnectionRestored()
 
-        siteStore?.storeToday(update.snapshot, for: siteID)
-
-        if !response.unchanged, let day = update.state.day, day.status != .missing {
-            if let flowDay = EnergyFlowDay(record: day) {
-                todayFlowDay = flowDay
-            }
-            guard await mergeTodayHistory(day, timeZone: response.timeZone, generation: generation) else {
-                return
-            }
-        } else if isFirstToday || todayFlowDayIsFromEarlierDay {
-            scheduleHistoryReadings()
-        }
-        if isFirstToday { loadTodayForecastIfMissing() }
-    }
-
-    private func mergeTodayHistory(_ day: SiteDayRecord, timeZone: TimeZone, generation: Int) async -> Bool {
-        guard let scope = solarScope else { return true }
-        let merged = (try? await history.merge(day: day, timeZone: timeZone, scope: scope)) != nil
-        guard canPublishToday(generation: generation) else { return false }
-        if merged, !solarAnalysis.usesServer {
-            await refreshSavings()
-            guard canPublishToday(generation: generation) else { return false }
-        }
-        return true
+        await applyTodayHistory(update, response: response, siteID: siteID,
+                                generation: generation, isFirstToday: isFirstToday)
     }
 }

@@ -1,9 +1,9 @@
 import Foundation
 import PWUsageCore
 
-extension DashboardCoordinator {
+extension DashboardSummarySession {
     /// Refreshes the bill estimate, subject to the trigger's cadence.
-    func refreshBill(trigger: RefreshTrigger) async {
+    func refreshBill(trigger: DashboardRefreshTrigger) async {
         guard canRequestAccountData else { return }
         if trigger == .scheduled {
             guard isForeground else { return }
@@ -32,7 +32,7 @@ extension DashboardCoordinator {
         await refreshBill(trigger: .userGesture)
     }
 
-    func launchBillTaskIfNeeded(trigger: RefreshTrigger, requestTime: Date, generation: Int) {
+    func launchBillTaskIfNeeded(trigger: DashboardRefreshTrigger, requestTime: Date, generation: Int) {
         guard scheduler[.bill] == nil else { return }
         guard billRefreshPolicy.isDue(trigger: trigger, at: cadenceNow(), requestTime: requestTime) else { return }
         let siteID = selectedSiteID
@@ -49,7 +49,7 @@ extension DashboardCoordinator {
     var billRefreshPolicy: BillRefreshPolicy {
         BillRefreshPolicy(
             cadence: bill.cadence, awaitsFetch: billAwaitsFetch,
-            forecastEnergyThrough: solar.consumerConnection == .ready ? bill.response?.sources.energyDataThrough : nil
+            forecastEnergyThrough: forecastIsReady ? bill.response?.sources.energyDataThrough : nil
         )
     }
 
@@ -69,7 +69,7 @@ extension DashboardCoordinator {
             guard generation == siteGeneration, canRequestAccountData, !Task.isCancelled else { return }
             await refreshFlowConsumers(for: response, generation: generation)
         } catch {
-            guard !isAbandonedRequest() else { return }
+            guard !Task.isCancelled else { return }
             guard generation == siteGeneration else { return }
             recordAttempt(.bill)
             handle(error, generation: generation, endpoint: .bill)
@@ -83,7 +83,7 @@ extension DashboardCoordinator {
         let successTime = now()
         bill.lastSuccess = successTime
         bill.isRestored = false
-        siteStore?.storeBill(response, at: successTime)
+        storeBill(response, at: successTime)
         bill.isUnavailable = false
         bill.freshReadingWait = nil
     }

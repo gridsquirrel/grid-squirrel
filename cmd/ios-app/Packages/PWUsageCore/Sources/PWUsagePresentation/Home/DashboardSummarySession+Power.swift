@@ -1,7 +1,7 @@
 import Foundation
 import PWUsageCore
 
-extension DashboardCoordinator {
+extension DashboardSummarySession {
     func livePowerVisibilityChanged(_ isVisible: Bool) {
         let generation = siteGeneration
         livePowerRefresh.setVisible(isVisible, foreground: isForeground) { [weak self] in
@@ -36,8 +36,7 @@ extension DashboardCoordinator {
         power.isRestored = false
         power.isUnavailable = false
         power.freshReadingWait = nil
-        let persistPower = siteStore?.power(siteID: siteID) == nil || !isForeground
-        siteStore?.storePower(response, at: successTime, persistToDisk: persistPower)
+        storePower(response, for: siteID, at: successTime)
         livePowerNeedsConnection = false
         teslaConnectionRestored()
     }
