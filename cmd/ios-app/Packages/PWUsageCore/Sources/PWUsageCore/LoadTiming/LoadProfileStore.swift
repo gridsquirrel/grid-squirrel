@@ -114,7 +114,13 @@ public final class LoadProfileStore: ObservableObject {
     }
 
     public func refresh() async {
-        guard !isInvalidated else { return }
+        _ = await refreshAndReportPublication()
+    }
+
+    /// Only an accepted server response can confirm that a job is missing. The load state
+    /// can still be .loaded from disk after a cancelled or superseded request.
+    public func refreshAndReportPublication() async -> Bool {
+        guard !isInvalidated else { return false }
         fetchesInFlight += 1
         defer { fetchesInFlight -= 1 }
         latestFetch += 1
@@ -123,21 +129,23 @@ public final class LoadProfileStore: ObservableObject {
         do {
             let jobs = try await transport.fetchJobs(siteID: siteID)
             // A newer fetch answers for itself; an older answer arriving last must not replace it.
-            guard !isInvalidated, fetch == latestFetch else { return }
+            guard !isInvalidated, fetch == latestFetch else { return false }
             // A write that began or finished while this was in flight makes the answer possibly stale.
             guard generation == writeGeneration, state.fetched(jobs) else {
                 // Discarded as possibly stale. If nothing has loaded yet (a first write failed), the
                 // screen would wait forever, so ask again once the writes are answered.
                 await drainTask?.value
-                if loadState == .loading { await refresh() }
-                return
+                if loadState == .loading { return await refreshAndReportPublication() }
+                return false
             }
             publishFetchedJobs(jobs)
+            return true
         } catch is CancellationError {
-            return
+            return false
         } catch {
-            guard !isInvalidated, fetch == latestFetch else { return }
+            guard !isInvalidated, fetch == latestFetch else { return false }
             loadState = state.displayed == nil ? .failed : .showingCached
+            return false
         }
     }
 

@@ -8,6 +8,7 @@ struct SmartShiftJobIntegrationTests {
     private final class Session: SmartShiftReminderSession {
         var selectedSiteID = "site-1"
         var siteGeneration = 0
+        var canRequestAccountData = true
         var focusedEvVehicleJobID: String? = "dryer"
     }
 
@@ -81,6 +82,44 @@ struct SmartShiftJobIntegrationTests {
         #expect(fixture.store.selectedProfileID == "car")
     }
 
+    @Test func cancelledTransportCannotConfirmAMissingJob() async {
+        let fixture = await JobsStoreFixture(cached: [], loaded: false)
+        let session = Session()
+        await fixture.transport.failFetches(with: CancellationError())
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(session.focusedEvVehicleJobID == "dryer")
+        await fixture.transport.failFetches(with: nil)
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(fixture.store.selectedProfileID == "dryer")
+    }
+
+    @Test func cancelledTaskCannotConsumeALateSuccess() async {
+        let fixture = await JobsStoreFixture(cached: [], loaded: false)
+        let session = Session()
+        await fixture.transport.holdNextFetch()
+        let lookup = Task { await session.applyReminderLink(siteID: "site-1", store: fixture.store) }
+        await fixture.transport.waitForFetches(1)
+        lookup.cancel()
+        await fixture.transport.releaseHeldFetch()
+        await lookup.value
+        #expect(session.focusedEvVehicleJobID == "dryer")
+        #expect(fixture.store.selectedProfileID == "car")
+    }
+
+    @Test func failedVerificationWaitsForRestoredAccess() async {
+        let fixture = await JobsStoreFixture(cached: [], loaded: false)
+        let session = Session()
+        session.canRequestAccountData = false
+        let waiting = session.reminderKey(for: fixture.store)
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(await fixture.transport.fetchCount == 0)
+        #expect(session.focusedEvVehicleJobID == "dryer")
+        session.canRequestAccountData = true
+        #expect(waiting != session.reminderKey(for: fixture.store))
+        await session.applyReminderLink(siteID: "site-1", store: fixture.store)
+        #expect(fixture.store.selectedProfileID == "dryer")
+    }
+
     enum Replacement: CaseIterable { case home, session, link }
 
     @Test(arguments: Replacement.allCases)
@@ -135,6 +174,11 @@ struct SmartShiftJobIntegrationTests {
         editor.confirmDeletion(in: fixture.store)
         await fixture.store.waitUntilIdle()
         #expect(editor.pendingDeletion == nil)
+        editor.pendingDeletion = job
+        editor.confirmDeletion(in: fixture.store)
+        #expect(editor.pendingDeletion == nil)
+        #expect(editor.validationMessage != nil)
+        editor.validationMessage = nil
         #expect(!editor.select(job, in: fixture.store))
         #expect(editor.validationMessage != nil)
         #expect(!editor.saveExisting(draft, in: fixture.store))

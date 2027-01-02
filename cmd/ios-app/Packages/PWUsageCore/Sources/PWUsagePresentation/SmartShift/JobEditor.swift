@@ -50,9 +50,9 @@ final class JobEditor {
 
     func confirmDeletion(in store: LoadProfileStore) {
         guard let pendingDeletion else { return }
+        defer { self.pendingDeletion = nil }
         do {
             try store.deleteProfile(id: pendingDeletion.id)
-            self.pendingDeletion = nil
         } catch {
             validationMessage = message(for: error)
         }

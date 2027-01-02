@@ -3,6 +3,7 @@ import PWUsageCore
 struct SmartShiftReminderKey: Equatable {
     let siteID: String
     let generation: Int
+    let canRequestAccountData: Bool
     let jobID: String?
     let loadState: JobsLoadState
     let jobIDs: [String]
@@ -11,6 +12,7 @@ struct SmartShiftReminderKey: Equatable {
 @MainActor
 protocol SmartShiftReminderSession: AnyObject {
     var selectedSiteID: String { get }
+    var canRequestAccountData: Bool { get }
     var siteGeneration: Int { get }
     var focusedEvVehicleJobID: String? { get set }
 }
@@ -18,6 +20,7 @@ protocol SmartShiftReminderSession: AnyObject {
 extension SmartShiftReminderSession {
     func reminderKey(for store: LoadProfileStore) -> SmartShiftReminderKey {
         SmartShiftReminderKey(siteID: selectedSiteID, generation: siteGeneration,
+                              canRequestAccountData: canRequestAccountData,
                               jobID: focusedEvVehicleJobID, loadState: store.loadState,
                               jobIDs: store.profiles.map(\.id))
     }
@@ -25,6 +28,7 @@ extension SmartShiftReminderSession {
     /// A missing job may be newer than the cache. Give it one fresh read before dropping
     /// the link. A replacement session can use the same home and job identifiers.
     func applyReminderLink(siteID: String, store: LoadProfileStore) async {
+        guard !Task.isCancelled, canRequestAccountData else { return }
         guard let jobID = focusedEvVehicleJobID, siteID == selectedSiteID, siteID == store.siteID else { return }
         let generation = siteGeneration
         func action() -> SmartShiftReminderLink.Action {
@@ -32,8 +36,9 @@ extension SmartShiftReminderSession {
         }
         var next = action()
         if next == .drop {
-            await store.refresh()
-            guard generation == siteGeneration, selectedSiteID == siteID, focusedEvVehicleJobID == jobID else { return }
+            guard await store.refreshAndReportPublication(),
+                  !Task.isCancelled, canRequestAccountData, generation == siteGeneration,
+                  selectedSiteID == siteID, focusedEvVehicleJobID == jobID else { return }
             next = action()
         }
         switch next {
