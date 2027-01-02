@@ -69,4 +69,32 @@ enum EvPlanFixtures {
             startAt: "\(day)T\(time):00:00Z", endAt: "\(day)T\(time):59:00Z", displayTitle: "Trip \(hash)",
             distanceMiles: 8, estimatedWallKwh: 2, chainedFromPrevious: chained, excluded: excluded, skipReason: skip)
     }
+
+    static func reminderForecast(hasCalendars: Bool = true) -> EvCalendarForecast {
+        let charge1 = EvPlannedChargeSession(
+            startAt: "2026-12-07T23:30:00Z", endAt: "2026-12-08T04:00:00Z", deadlineAt: "2026-12-08T08:00:00Z",
+            wallKwh: 26, fromSocPct: 45, toSocPct: 80, periodName: "Off-Peak",
+            estimatedCost: 2.34, baselineCost: 6.50, estimatedSavings: 4.16,
+            usesExportCushion: false, exportCushionKwh: 0, gridKwh: 26, coveredThroughDate: "2026-12-10"
+        )
+        let vehicle = EvVehicleChargePlan(
+            vehicleJobId: "car-1", vehicleName: "Model Y", capacityKwh: 75,
+            targetStateOfCharge: 80, comfortFloorPct: 20,
+            estimatedSoc: EvVehicleCurrentSoc(
+                socPct: 45, source: "manual", confidence: "anchored", recordedAt: "2026-12-07T12:00:00Z"
+            ),
+            status: "charge_planned", total10DayWallKwh: 30, coveredDays: 10,
+            dailyTotals: [EvDailyDrivingTotal(date: "2026-12-08", totalWallKwh: 18, tripCount: 1)],
+            charge1: charge1
+        )
+        return EvCalendarForecast(
+            siteId: "site-1", timeZone: "UTC", currencyCode: "USD", hasCalendars: hasCalendars,
+            subscriptions: [], vehicles: [vehicle],
+            billSummary: EvCalendarBillSummary(
+                hasPlannedCharges: true, totalPlannedWallKwh: 26, totalEstimatedCost: 2.34,
+                totalExportCushionKwh: 0, totalGridKwh: 26, currencyCode: "USD"
+            ),
+            generatedAt: "2026-12-07T12:00:00Z"
+        )
+    }
 }

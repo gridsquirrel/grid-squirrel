@@ -1,7 +1,4 @@
-import UserNotifications
-
 extension EvPlanStore: ChargeReminderStorage {}
-extension EvChargeNotificationScheduler: ChargeReminderScheduling {}
 
 typealias EvChargeReminders = ChargeReminderSession<EvPlanStore, EvChargeNotificationScheduler>
 

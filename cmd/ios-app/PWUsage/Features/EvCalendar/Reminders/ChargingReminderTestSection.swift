@@ -20,7 +20,7 @@
 
         private var allowsTest: Bool {
             !model.isDemo && EvChargeNotificationScheduler.canTestReminder(apiOrigin: model.apiOrigin)
-                && ChargingNotificationsPresentation.state(for: calendar.reminders.status) == .enabled
+                && calendar.reminders.status.allowsDelivery
         }
 
         private func button(_ scheduler: EvChargeNotificationScheduler) -> some View {

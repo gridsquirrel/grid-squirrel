@@ -1,7 +1,6 @@
 import PWUsageCore
 import SwiftUI
 import UIKit
-import UserNotifications
 
 struct LoadTimingView: View {
     @Environment(\.openURL) private var openURL
@@ -181,9 +180,9 @@ struct LoadTimingView: View {
     }
 
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
-        if showsEvNotificationButton {
+        if let bell = chargingNotifications {
             ToolbarItem(placement: .topBarLeading) {
-                evNotificationButton
+                evNotificationButton(bell)
             }
         }
         ToolbarItem(placement: .principal) {
@@ -210,17 +209,19 @@ struct LoadTimingView: View {
         }
     }
 
-    private var showsEvNotificationButton: Bool {
-        selectedProfile?.kind == .car
-            && evCalendar.forecast.live?.hasCalendars == true
-            && evCalendar.reminders.scheduler != nil
+    private var chargingNotifications: ChargingNotificationsPresentation? {
+        let reminders = evCalendar.reminders
+        return ChargingNotificationsPresentation(
+            isCar: selectedProfile?.kind == .car,
+            hasCalendars: evCalendar.forecast.live?.hasCalendars == true,
+            permission: reminders.scheduler == nil ? nil : reminders.status
+        )
     }
 
-    private var evNotificationButton: some View {
-        let status = evCalendar.reminders.status
-        let state = ChargingNotificationsPresentation.state(for: status)
+    private func evNotificationButton(_ bell: ChargingNotificationsPresentation) -> some View {
+        let state = bell.state
         return Button {
-            if status == .notDetermined {
+            if bell.action == .requestPermission {
                 Task { await evCalendar.enableReminders() }
             } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
                 openURL(url)
@@ -232,7 +233,7 @@ struct LoadTimingView: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(ChargingNotificationsPresentation.label(for: state))
-        .accessibilityHint(status == .notDetermined ? "" : "Opens notification settings")
+        .accessibilityHint(bell.accessibilityHint)
         .accessibilityIdentifier("ev-notifications-toolbar")
     }
 

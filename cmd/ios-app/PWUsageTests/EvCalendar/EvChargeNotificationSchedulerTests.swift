@@ -46,159 +46,39 @@ final class SpyNotificationCenter: EvChargeNotificationCenter {
 @MainActor
 @Suite("EV charge notification scheduler")
 struct EvChargeNotificationSchedulerTests {
-    func makeForecast(hasCalendars: Bool = true) -> EvCalendarForecast {
-        let charge1 = EvPlannedChargeSession(
-            startAt: "2026-12-07T23:30:00Z", endAt: "2026-12-08T04:00:00Z", deadlineAt: "2026-12-08T08:00:00Z",
-            wallKwh: 26, fromSocPct: 45, toSocPct: 80, periodName: "Off-Peak",
-            estimatedCost: 2.34, baselineCost: 6.50, estimatedSavings: 4.16,
-            usesExportCushion: false, exportCushionKwh: 0, gridKwh: 26, coveredThroughDate: "2026-12-10"
-        )
-        let vehicle = EvVehicleChargePlan(
-            vehicleJobId: "car-1", vehicleName: "Model Y", capacityKwh: 75,
-            targetStateOfCharge: 80, comfortFloorPct: 20,
-            estimatedSoc: EvVehicleCurrentSoc(
-                socPct: 45, source: "manual", confidence: "anchored", recordedAt: "2026-12-07T12:00:00Z"
-            ),
-            status: "charge_planned", total10DayWallKwh: 30, coveredDays: 10,
-            dailyTotals: [EvDailyDrivingTotal(date: "2026-12-08", totalWallKwh: 18, tripCount: 1)],
-            charge1: charge1
-        )
-        return EvCalendarForecast(
-            siteId: "site-1", timeZone: "UTC", currencyCode: "USD", hasCalendars: hasCalendars,
-            subscriptions: [], vehicles: [vehicle],
-            billSummary: EvCalendarBillSummary(
-                hasPlannedCharges: true, totalPlannedWallKwh: 26, totalEstimatedCost: 2.34,
-                totalExportCushionKwh: 0, totalGridKwh: 26, currencyCode: "USD"
-            ),
-            generatedAt: "2026-12-07T12:00:00Z"
-        )
-    }
-
-    @Test("Sign out clears pending and delivered EV notifications only")
-    func clearsAccountNotifications() async throws {
+    @Test("Device requests preserve the charge sound, deep link and site-local calendar trigger")
+    func deviceRequest() async throws {
         let suite = "pwusage.test.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let center = SpyNotificationCenter()
-        center.pendingIDs = ["ev-charge-site-car", "other-pending"]
-        center.deliveredIDs = ["ev-charge-site-car", "other-delivered"]
         let scheduler = EvChargeNotificationScheduler(center: center, userDefaults: defaults)
-        await scheduler.clearAllNotifications()
-        #expect(center.pendingIDs == ["other-pending"])
-        #expect(center.deliveredIDs == ["other-delivered"])
-    }
-
-    @Test("Schedules local notification with deep link and deduplicates same cycle")
-    func schedulesOnceAndAttachesDeepLink() async throws {
-        let suite = "pwusage.test.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        let center = SpyNotificationCenter()
-        center.pendingIDs = ["ev-charge-site-1-stale-car"]
-        let scheduler = EvChargeNotificationScheduler(center: center, userDefaults: defaults)
-        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
-        let forecast = makeForecast()
-
-        let status = await scheduler.sync(siteID: "site-1", forecast: forecast, now: now)
-        #expect(status == .authorized)
-        #expect(center.removedIDs == ["ev-charge-site-1-stale-car"])
+        let now = EvPlanFixtures.date("2026-12-07T18:00:00Z")
+        let forecast = EvPlanFixtures.reminderForecast()
+        _ = await scheduler.sync(siteID: "site-1", forecast: forecast, now: now)
         let req = try #require(center.addedRequests.first)
         #expect(Bundle.main.url(forResource: "ChargeTap", withExtension: "wav") != nil)
         #expect(req.content.sound == UNNotificationSound(named: UNNotificationSoundName("ChargeTap.wav")))
         #expect(req.content.userInfo["deepLink"] as? String == "pwusage://smart-shift?siteId=site-1&jobId=car-1")
 
-        // Second sync before the notification fires preserves the pending notification without adding a duplicate.
-        _ = await scheduler.sync(siteID: "site-1", forecast: forecast, now: now)
-        #expect(center.addedRequests.count == 1)
-        #expect(center.pendingIDs == ["ev-charge-site-1-car-1"])
-        #expect(center.removedIDs == ["ev-charge-site-1-stale-car"])
-
-        // When the charging window moves while still pending, replace the pending notification.
-        let movedCharge = EvPlannedChargeSession(
-            startAt: "2026-12-07T20:30:00Z", endAt: "2026-12-08T01:00:00Z", deadlineAt: "2026-12-08T08:00:00Z",
-            wallKwh: 26, fromSocPct: 45, toSocPct: 80, periodName: "Off-Peak",
-            estimatedCost: 2.10, baselineCost: 6.50, estimatedSavings: 4.40,
-            usesExportCushion: false, exportCushionKwh: 0, gridKwh: 26, coveredThroughDate: "2026-12-10"
-        )
-        let movedVehicle = EvVehicleChargePlan(
-            vehicleJobId: "car-1", vehicleName: "Model Y", capacityKwh: 75,
-            targetStateOfCharge: 80, comfortFloorPct: 20,
-            estimatedSoc: forecast.vehicles[0].estimatedSoc,
-            status: "planned", total10DayWallKwh: 30, coveredDays: 10,
-            dailyTotals: forecast.vehicles[0].dailyTotals,
-            charge1: movedCharge
-        )
-        let movedForecast = EvCalendarForecast(
-            siteId: forecast.siteId, timeZone: forecast.timeZone, currencyCode: forecast.currencyCode,
-            hasCalendars: true, subscriptions: [], vehicles: [movedVehicle],
-            billSummary: forecast.billSummary, generatedAt: forecast.generatedAt
-        )
-        _ = await scheduler.sync(siteID: "site-1", forecast: movedForecast, now: now)
-        #expect(center.addedRequests.count == 2)
-        #expect(center.pendingIDs == ["ev-charge-site-1-car-1"])
-
-        // Once delivered (no longer pending), a subsequent sync does not reschedule the same cycle.
-        center.pendingIDs.removeAll()
-        _ = await scheduler.sync(siteID: "site-1", forecast: movedForecast, now: now)
-        #expect(center.addedRequests.count == 2)
-        #expect(center.pendingIDs.isEmpty)
+        let trigger = try #require(req.trigger as? UNCalendarNotificationTrigger)
+        let plan = try #require(EvChargeNotificationPlanner.planNotifications(
+            siteID: forecast.siteId, forecast: forecast, now: now, deliveredCycleKeys: []).first)
+        #expect(!trigger.repeats)
+        #expect(trigger.dateComponents.timeZone == TimeZone(identifier: forecast.timeZone))
+        #expect(trigger.dateComponents.date == plan.fireDate)
     }
 
-    @Test("Clears pending site notifications when authorization is denied")
-    func clearsPendingWhenDenied() async throws {
-        let suite = "pwusage.test.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
+    @Test func devicePermissionMapping() async {
         let center = SpyNotificationCenter()
-        center.status = .denied
-        center.pendingIDs = ["ev-charge-site-1-car-1"]
-        let scheduler = EvChargeNotificationScheduler(center: center, userDefaults: defaults)
-        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
-
-        let status = await scheduler.sync(siteID: "site-1", forecast: makeForecast(), now: now)
-        #expect(status == .denied)
-        #expect(center.removedIDs == ["ev-charge-site-1-car-1"])
-        #expect(center.addedRequests.isEmpty)
-    }
-
-    @Test("Reschedules reminder when a cancelled charge becomes needed again")
-    func reschedulesAfterExplicitCancellation() async throws {
-        let suite = "pwusage.test.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-
-        let center = SpyNotificationCenter()
-        let scheduler = EvChargeNotificationScheduler(center: center, userDefaults: defaults)
-        let now = try #require(ISO8601DateFormatter().date(from: "2026-12-07T18:00:00Z"))
-        let planned = makeForecast()
-
-        _ = await scheduler.sync(siteID: "site-1", forecast: planned, now: now)
-        #expect(center.addedRequests.count == 1)
-        #expect(center.pendingIDs == ["ev-charge-site-1-car-1"])
-
-        // Forecast temporarily stops requiring a charge (e.g. tagged-only filter toggled on).
-        let noChargeVehicle = EvVehicleChargePlan(
-            vehicleJobId: "car-1", vehicleName: "Model Y", capacityKwh: 75,
-            targetStateOfCharge: 80, comfortFloorPct: 20,
-            estimatedSoc: planned.vehicles[0].estimatedSoc,
-            status: "no_charge_needed", total10DayWallKwh: 0, coveredDays: 10,
-            dailyTotals: [], charge1: nil
-        )
-        let noChargeForecast = EvCalendarForecast(
-            siteId: planned.siteId, timeZone: planned.timeZone, currencyCode: planned.currencyCode,
-            hasCalendars: true, subscriptions: [], vehicles: [noChargeVehicle],
-            billSummary: planned.billSummary, generatedAt: planned.generatedAt
-        )
-        _ = await scheduler.sync(siteID: "site-1", forecast: noChargeForecast, now: now)
-        #expect(center.removedIDs == ["ev-charge-site-1-car-1"])
-        #expect(center.pendingIDs.isEmpty)
-
-        // Same deadline becomes needed again: cancelled reminder never fired, so it must reschedule.
-        _ = await scheduler.sync(siteID: "site-1", forecast: planned, now: now)
-        #expect(center.addedRequests.count == 2)
-        #expect(center.pendingIDs == ["ev-charge-site-1-car-1"])
+        let states: [(UNAuthorizationStatus, ChargeReminderPermission)] = [
+            (.authorized, .authorized), (.denied, .denied), (.notDetermined, .notDetermined),
+            (.provisional, .provisional), (.ephemeral, .ephemeral)
+        ]
+        for (status, expected) in states {
+            center.status = status
+            #expect(await center.permission() == expected)
+        }
     }
 }
 
@@ -326,7 +206,7 @@ extension EvCalendarLocationTests {
         }
         coordinator.restoreLaunchCache(nil, sessionVerified: false)
         #expect(coordinator.evCalendar.awaitingLocationForecast)
-        let fixture = EvChargeNotificationSchedulerTests().makeForecast()
+        let fixture = EvPlanFixtures.reminderForecast()
         let forecast = EvPlanFixtures.forecast(
             siteID: "site-a", generatedAt: fixture.generatedAt, vehicles: fixture.vehicles)
         _ = await scheduler.sync(
@@ -348,7 +228,7 @@ extension EvCalendarLocationTests {
         let scheduler = EvChargeNotificationScheduler(center: center, userDefaults: defaults)
         coordinator.evCalendar.reminders.scheduler = scheduler
         let now = EvPlanFixtures.date("2026-12-07T18:00:00Z")
-        let fixture = EvChargeNotificationSchedulerTests().makeForecast()
+        let fixture = EvPlanFixtures.reminderForecast()
         let forecast = EvPlanFixtures.forecast(
             siteID: "site-a", generatedAt: fixture.generatedAt, vehicles: fixture.vehicles)
         center.pendingIDs = ["ev-charge-site-b-car-1"]

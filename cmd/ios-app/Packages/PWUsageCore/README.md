@@ -72,6 +72,9 @@ effects. App tests cover these integrations, preference storage, HTTP requests a
 [EV Calendar presentation](Sources/PWUsagePresentation/EvCalendar/) includes the observable link
 checker. Its feed reader is injected, so [native tests](Tests/PWUsageCoreTests/Presentation/EvCalendar/)
 exercise the same state transitions as the app while the URL session stays in the app.
+The reminder scheduler uses an injected delivery service. Native tests cover queue ordering,
+delivery history and saved Smart Shift changes. Simulator tests verify the Apple notification
+request, including the bundled sound, calendar trigger and deep link.
 
 ## Conventions
 
